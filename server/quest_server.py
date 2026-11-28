@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Quest of the Four - server prototype (Quest Protocol 1, see docs/protocol.md).
+
+Prototype only: one map, up to 4 players who can join and leave any time, a few wandering
+guardians, no rules yet (no combat, HP, runes, pacts). It is there to try out the protocol
+and the two viewport layouts in the clients.
+
+    python3 server/quest_server.py                 TCP 6540, overview map in this terminal
+    python3 server/quest_server.py --no-view       without the overview (log lines instead)
+    python3 server/quest_server.py --port 6541 --tick 250 --seed 7
+
+Standard library only. The WebSocket port 8540 is not in the prototype yet.
+"""
+import argparse
+import asyncio
+import random
+import shutil
+import sys
+import time
+
+# ---- protocol constants (docs/protocol.md) ----------------------------------------------
+
+T_TICK = 0x01           # [counter]
+T_FIGURES = 0x10        # prototype: n x [id][kind][x][y]
+T_MSG = 0x12            # prototype: ASCII text, at most 38 bytes
+T_TEXT = 0xFF           # back to text lines
+
+KIND_PLAYER = 1
+KIND_GUARDIAN = 2
+
+FLOOR, WALL, WATER = 0x00, 0x01, 0x02
+WALKABLE = {FLOOR}
+
+MAX_PLAYERS = 4
+GUARDIANS = 8
+DIRS = {"U": (0, -1), "D": (0, 1), "L": (-1, 0), "R": (1, 0), "N": (0, 0)}
+
+
+def frame(ftype, payload=b""):
+    assert len(payload) <= 255
+    return bytes([ftype, len(payload)]) + payload
+
+
+# ---- the map ------------------------------------------------------------------------------
+
+def make_map(w, h, rng):
+    """Border wall, a few rooms with doorways, a lake and some loose wall pieces."""
+    m = [[FLOOR] * w for _ in range(h)]
+    for x in range(w):
+        m[0][x] = m[h - 1][x] = WALL
+    for y in range(h):
+        m[y][0] = m[y][w - 1] = WALL
+
+    for _ in range(9):                                  # rooms
+        rw, rh = rng.randint(6, 12), rng.randint(5, 9)
+        rx, ry = rng.randint(3, w - rw - 4), rng.randint(3, h - rh - 4)
+        for x in range(rx, rx + rw):
+            m[ry][x] = m[ry + rh - 1][x] = WALL
+        for y in range(ry, ry + rh):
+            m[y][rx] = m[y][rx + rw - 1] = WALL
+        for _ in range(2):                              # doorways
+            if rng.random() < 0.5:
+                m[rng.choice((ry, ry + rh - 1))][rng.randint(rx + 1, rx + rw - 2)] = FLOOR
+            else:
+                m[rng.randint(ry + 1, ry + rh - 2)][rng.choice((rx, rx + rw - 1))] = FLOOR
+
+    cx, cy = w // 2 + rng.randint(-6, 6), h // 2 + rng.randint(-6, 6)
+    for y in range(h):                                  # lake
+        for x in range(w):
+            if 1 < x < w - 2 and 1 < y < h - 2:
+                if ((x - cx) / 7.0) ** 2 + ((y - cy) / 4.5) ** 2 < 1.0 + rng.random() * 0.15:
+                    m[y][x] = WATER
+
+    for _ in range(25):                                 # loose wall pieces
+        x, y = rng.randint(2, w - 3), rng.randint(2, h - 3)
+        m[y][x] = WALL
+    return m
+
+
+# ---- game state ---------------------------------------------------------------------------
+
+class Figure:
+    def __init__(self, fid, kind, x, y):
+        self.id, self.kind, self.x, self.y = fid, kind, x, y
+
+
+class Player:
+    def __init__(self, slot, name, platform, writer, fig):
+        self.slot, self.name, self.platform = slot, name, platform
+        self.writer, self.fig = writer, fig
+        self.dir = "N"
+        self.msgs = []
+        self.lines_this_tick = 0
+
+
+class Game:
+    def __init__(self, w, h, tick_ms, seed):
+        self.rng = random.Random(seed)
+        self.w, self.h, self.tick_ms = w, h, tick_ms
+        self.map = make_map(w, h, self.rng)
+        self.map_bytes = bytes(c for row in self.map for c in row)
+        self.players = {}                               # slot -> Player
+        self.guardians = []
+        self.counter = 0
+        self.log = []
+        self.echo = False                               # print log lines (no overview)
+        corners = [(2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3)]
+        self.spawns = [self.free_near(x, y) for x, y in corners]
+        for i in range(GUARDIANS):
+            x, y = self.random_free()
+            self.guardians.append(Figure(MAX_PLAYERS + 1 + i, KIND_GUARDIAN, x, y))
+
+    def note(self, text):
+        line = time.strftime("%H:%M:%S ") + text
+        self.log.append(line)
+        del self.log[:-6]
+        if self.echo:
+            print(line, flush=True)
+
+    def walkable(self, x, y):
+        return 0 <= x < self.w and 0 <= y < self.h and self.map[y][x] in WALKABLE
+
+    def occupied(self, x, y):
+        figs = [p.fig for p in self.players.values()] + self.guardians
+        return any(f.x == x and f.y == y for f in figs)
+
+    def free_near(self, x, y):
+        for r in range(0, 10):
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    if self.walkable(x + dx, y + dy):
+                        return x + dx, y + dy
+        raise RuntimeError("no free cell")
+
+    def random_free(self):
+        while True:
+            x, y = self.rng.randint(1, self.w - 2), self.rng.randint(1, self.h - 2)
+            if self.walkable(x, y) and not self.occupied(x, y):
+                return x, y
+
+    def join(self, name, platform, writer):
+        free = [s for s in range(1, MAX_PLAYERS + 1) if s not in self.players]
+        if not free:
+            return None
+        slot = free[0]
+        x, y = self.spawns[slot - 1]
+        if self.occupied(x, y):
+            x, y = self.random_free()
+        p = Player(slot, name, platform, writer, Figure(slot, KIND_PLAYER, x, y))
+        self.players[slot] = p
+        self.broadcast("%s (%s) IS PLAYER %d" % (name, platform, slot))
+        self.note("join  P%d %s %s" % (slot, platform, name))
+        return p
+
+    def leave(self, p):
+        if self.players.get(p.slot) is p:
+            del self.players[p.slot]
+            self.broadcast("PLAYER %d (%s) LEFT" % (p.slot, p.name))
+            self.note("leave P%d %s" % (p.slot, p.name))
+
+    def broadcast(self, text):
+        for p in self.players.values():
+            p.msgs.append(text)
+
+    def step(self):
+        for p in self.players.values():
+            dx, dy = DIRS[p.dir]
+            nx, ny = p.fig.x + dx, p.fig.y + dy
+            if (dx or dy) and self.walkable(nx, ny) and not self.occupied(nx, ny):
+                p.fig.x, p.fig.y = nx, ny
+            p.lines_this_tick = 0
+        if self.counter % 2 == 0:                       # guardians: half speed, random walk
+            for g in self.guardians:
+                dx, dy = self.rng.choice(list(DIRS.values()))
+                nx, ny = g.x + dx, g.y + dy
+                if self.walkable(nx, ny) and not self.occupied(nx, ny):
+                    g.x, g.y = nx, ny
+        self.counter = (self.counter + 1) & 0xFF
+
+    def tick_bytes(self, p):
+        figs = [q.fig for q in self.players.values()] + self.guardians
+        out = frame(T_FIGURES, b"".join(bytes([f.id, f.kind, f.x, f.y]) for f in figs))
+        for m in p.msgs:
+            out += frame(T_MSG, m.encode("ascii", "replace")[:38])
+        p.msgs.clear()
+        return out + frame(T_TICK, bytes([self.counter]))
+
+
+# ---- the overview in the terminal ---------------------------------------------------------
+
+TILE_RGB = {FLOOR: (40, 40, 48), WALL: (170, 170, 170), WATER: (30, 70, 200)}
+PLAYER_RGB = {1: (230, 60, 60), 2: (60, 210, 60), 3: (240, 210, 40), 4: (60, 200, 230)}
+GUARD_RGB = (200, 60, 200)
+
+
+def render(game, port):
+    """Two map rows per terminal row (upper half block, fg = upper cell, bg = lower cell)."""
+    colour = {}
+    for y in range(game.h):
+        for x in range(game.w):
+            colour[x, y] = TILE_RGB.get(game.map[y][x], (255, 0, 0))
+    for g in game.guardians:
+        colour[g.x, g.y] = GUARD_RGB
+    for p in game.players.values():
+        colour[p.fig.x, p.fig.y] = PLAYER_RGB[p.slot]
+
+    out = ["\x1b[H\x1b[0mQUEST OF THE FOUR - server prototype   TCP %d   tick %d ms   counter %3d\x1b[K\n"
+           % (port, game.tick_ms, game.counter)]
+    for y in range(0, game.h, 2):
+        row = []
+        for x in range(game.w):
+            u = colour[x, y]
+            d = colour.get((x, y + 1), (0, 0, 0))
+            row.append("\x1b[38;2;%d;%d;%dm\x1b[48;2;%d;%d;%dm▀" % (u + d))
+        out.append("".join(row) + "\x1b[0m\x1b[K\n")
+    out.append("\x1b[K\n")
+    for slot in range(1, MAX_PLAYERS + 1):
+        p = game.players.get(slot)
+        r, g, b = PLAYER_RGB[slot]
+        if p:
+            line = "P%d %-8s %-7s x %2d y %2d  dir %s" % (slot, p.name, p.platform, p.fig.x, p.fig.y, p.dir)
+        else:
+            line = "P%d -" % slot
+        out.append("\x1b[38;2;%d;%d;%dm█\x1b[0m %s\x1b[K\n" % (r, g, b, line))
+    out.append("\x1b[K\n")
+    for line in game.log[-6:]:
+        out.append(line + "\x1b[K\n")
+    out.append("\x1b[J")
+    sys.stdout.write("".join(out))
+    sys.stdout.flush()
+
+
+# ---- network ------------------------------------------------------------------------------
+
+class Server:
+    def __init__(self, game, view, port):
+        self.game, self.view, self.port = game, view, port
+
+    def log(self, text):
+        self.game.note(text)
+
+    async def handle(self, reader, writer):
+        peer = writer.get_extra_info("peername")
+        p = None
+        try:
+            line = await asyncio.wait_for(reader.readline(), 30)
+            parts = line.decode("ascii", "replace").strip().split()
+            if len(parts) < 3 or parts[0] != "HELLO":
+                writer.write(b"ERR EXPECTED HELLO\r\n")
+                return
+            platform, name = parts[1][:8], parts[2][:8]
+            p = self.game.join(name, platform, writer)
+            if p is None:
+                writer.write(b"ERR FULL\r\n")
+                self.log("full  %s %s from %s" % (platform, name, peer))
+                return
+            g = self.game
+            writer.write(b"MAP %d %d %d\r\n" % (g.w, g.h, len(g.map_bytes)) + g.map_bytes)
+            writer.write(b"START %d %d\r\n" % (g.tick_ms, p.slot))
+            await writer.drain()
+            while True:
+                line = await reader.readline()
+                if not line:
+                    break
+                cmd = line.decode("ascii", "replace").strip().upper().split()
+                p.lines_this_tick += 1
+                if p.lines_this_tick > 20:              # plausibility: a client sends a few per tick
+                    self.log("flood P%d, disconnected" % p.slot)
+                    break
+                if not cmd:
+                    continue
+                if cmd[0] == "MOVE" and len(cmd) == 2 and cmd[1] in DIRS:
+                    p.dir = cmd[1]
+                elif cmd[0] == "BYE":
+                    break
+        except (asyncio.TimeoutError, ConnectionError, OSError):
+            pass
+        finally:
+            if p:
+                self.game.leave(p)
+            try:
+                writer.close()
+            except Exception:
+                pass
+
+    async def ticker(self):
+        g = self.game
+        nxt = time.monotonic()
+        while True:
+            nxt += g.tick_ms / 1000.0
+            await asyncio.sleep(max(0.0, nxt - time.monotonic()))
+            g.step()
+            for p in list(g.players.values()):
+                try:
+                    if p.writer.transport.get_write_buffer_size() > 4096:
+                        continue                        # a slow client skips ticks (counter jumps)
+                    p.writer.write(g.tick_bytes(p))
+                except Exception:
+                    pass
+            if self.view:
+                render(g, self.port)
+
+
+async def main():
+    ap = argparse.ArgumentParser(description="Quest of the Four - server prototype")
+    ap.add_argument("--port", type=int, default=6540)
+    ap.add_argument("--tick", type=int, default=250, help="tick length in ms")
+    ap.add_argument("--size", type=int, default=64, help="map width and height (16-64)")
+    ap.add_argument("--seed", type=int, default=4)
+    ap.add_argument("--no-view", action="store_true", help="no overview map, log lines instead")
+    a = ap.parse_args()
+    size = max(16, min(64, a.size))
+    view = not a.no_view and sys.stdout.isatty()
+    if view:
+        cols, rows = shutil.get_terminal_size()
+        if cols < size or rows < size // 2 + 14:
+            print("terminal too small for the overview (%dx%d, needs %dx%d) - use --no-view"
+                  % (cols, rows, size, size // 2 + 14))
+            return
+    game = Game(size, size, a.tick, a.seed)
+    game.echo = not view
+    srv = Server(game, view, a.port)
+    server = await asyncio.start_server(srv.handle, "0.0.0.0", a.port)
+    if view:
+        sys.stdout.write("\x1b[?1049h\x1b[?25l")        # alternate screen, cursor off
+    else:
+        print("Quest of the Four server prototype on TCP %d, tick %d ms, map %dx%d"
+              % (a.port, a.tick, size, size), flush=True)
+    try:
+        async with server:
+            await asyncio.gather(server.serve_forever(), srv.ticker())
+    finally:
+        if view:
+            sys.stdout.write("\x1b[0m\x1b[?25h\x1b[?1049l")
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

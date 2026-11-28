@@ -2,7 +2,25 @@
 
 4-Spieler-Netzwerkspiel für Retro-Rechner (Atari XL/XE, C64, CPC, Apple IIe, geplant auch QL, PDP-11, CP/M) auf Basis von `retro-game-battle` und den FujiNet-/M4-Devkits.
 
-Status: Konzeptphase, noch kein Code.
+Status: Konzeptphase. Ein erster Prototyp von Server und Atari-Client läuft (2026-11-28), noch ohne Spielregeln.
+
+## Prototyp
+
+| Server-Übersicht | Atari XL, Ausschnitt 20×11 mit 2 Zeichen pro Zelle | Atari XL, 1 Zeichen pro Zelle |
+|---|---|---|
+| ![Server](docs/screenshots/server-view.png) | ![Atari Layout 2](docs/screenshots/atari-layout2.png) | ![Atari Layout 1](docs/screenshots/atari-layout1.png) |
+
+- `server/quest_server.py`: Server-Prototyp, nur Python-Standardbibliothek. TCP 6540, 250-ms-Tick, 64×64-Karte, bis zu 4 Spieler, 8 Wächter. Zeigt im Terminal die ganze Karte mit allen Figuren (`--no-view` für Logzeilen). WebSocket (8540) fehlt noch.
+- `clients/atari/`: Atari-XL-Client, gebaut mit dem Atari-Kit. **V** wechselt zwischen 1 und 2 Zeichen pro Zelle. Siehe [clients/atari/README.md](clients/atari/README.md).
+- `tools/quest_bot.py`: Test-Client in Python. `--bots 3` lässt drei Figuren zufällig laufen, `--check --ticks 20` prüft das Protokoll.
+
+```sh
+python3 server/quest_server.py               # Terminal 1 (braucht 64×46 Zeichen und Truecolor)
+python3 tools/quest_bot.py --bots 2          # Terminal 2, optional
+cd clients/atari && make run                 # Terminal 3: Atari in atari800 + FujiNet-PC
+```
+
+Die Nachrichten, die der Prototyp über die Entscheidungen hinaus benutzt, stehen in [docs/protocol.md](docs/protocol.md) unter „Im Prototyp (vorläufig)“.
 
 ## Dokumente
 

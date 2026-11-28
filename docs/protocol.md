@@ -80,6 +80,21 @@ Jeder Frame hat einen Kopf aus zwei Byte, danach folgen die Nutzdaten:
 01 01 2A        TICK, Länge 1, Zähler 42 -> jetzt neu zeichnen
 ```
 
+## Im Prototyp (vorläufig)
+
+Der Prototyp (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) braucht schon ein paar Nachrichten, die noch nicht entschieden sind. Sie gelten nur, bis die Regeln feststehen:
+
+| Nachricht | Richtung | Inhalt |
+|---|---|---|
+| `START <tick-ms> <spieler>` | Server → Client | Tick-Länge und die eigene Spielernummer 1–4 |
+| `MOVE <U\|D\|L\|R\|N>` | Client → Server | nur bei Änderung; der Server bewegt die Figur einen Schritt pro Tick, solange nicht `N` |
+| `BYE` | Client → Server | Verbindung beenden |
+| `ERR FULL`, `ERR EXPECTED HELLO` | Server → Client | danach schließt der Server die Verbindung |
+| 0x10 `FIGURES` | Server → Client | alle Figuren, je 4 Byte `[id][art][x][y]`; id 1–4 = Spieler, ab 5 Wächter; art 1 = Spieler, 2 = Wächter |
+| 0x12 `MSG` | Server → Client | ASCII-Text, höchstens 38 Byte, für die Meldungszeilen |
+
+Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), keine Regeln (kein Kampf, keine HP), Wächter laufen zufällig. Der Spieler steht im Ausschnitt in Spalte 10, Zeile 5; am Kartenrand bleibt der Ausschnitt stehen.
+
 ## Byte-Budget bei 9600 Baud
 
 9600 Baud sind etwa 960 Byte/s. Beim Tick von 250 ms bleiben etwa 240 Byte pro Tick.
