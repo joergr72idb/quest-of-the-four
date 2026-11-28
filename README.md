@@ -86,6 +86,52 @@ git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb
 
 There are no kits yet for the QL, PDP-11 and CP/M.
 
+## Thank you
+
+A personal note: Quest of the Four stands on the shoulders of many people who share their work
+for free. Without them none of the four machines would say a word on the network. A big thank
+you to all of you!
+
+**The network**
+- [FujiNet](https://github.com/FujiNetWIFI/fujinet-firmware): the network adapter for the Atari,
+  the C64 and the Apple II, and FujiNet-PC, which the emulators use
+- [fujinet-lib](https://github.com/FujiNetWIFI/fujinet-lib): the network calls in all clients
+- [FujiNet Go for the Atari 800](https://github.com/FujiNetWIFI/fujinet-go-atari800-desktop) and
+  [for the Apple II](https://github.com/FujiNetWIFI/fujinet-go-apple2-desktop): emulator and
+  FujiNet in one, for the players at home
+- [M4 board](https://github.com/M4Duke/M4examples) by Duke: the CPC's network card
+
+**Compilers and tools**
+- [cc65](https://github.com/cc65/cc65): the C compiler for the Atari, C64 and Apple II clients
+- [SDCC](https://sdcc.sourceforge.net/): the C compiler for the CPC client
+- [cadius](https://github.com/mach-kernel/cadius): the Apple II ProDOS disk
+- [iDSK](https://github.com/cpcsdk/idsk): the CPC disk
+
+**Emulators**
+- [atari800](https://github.com/atari800/atari800): the Atari XL/XE
+- [VICE](https://vice-emu.sourceforge.io/) and its FujiNet build [vice-fn](https://github.com/dillera/vice-fn): the C64
+- [AppleWin](https://github.com/AppleWin/AppleWin), with FujiNet in [FujiNetWIFI/AppleWin](https://github.com/FujiNetWIFI/AppleWin): the Apple II
+- [CPCSyntaxError](https://github.com/WacKEDmaN/CPCSyntaxError): the CPC with the M4
+
+**My own groundwork**
+- [retro-game-battle](https://github.com/joergr72idb/retro-game-battle) and
+  [retro-tron-battle](https://github.com/joergr72idb/retro-tron-battle): where the protocol ideas come from
+- [fujinet-network-cpc](https://github.com/joergr72idb/fujinet-network-cpc): fujinet-lib's calls on the CPC + M4
+- the four development kits: [Atari XL](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet),
+  [C64](https://github.com/joergr72idb/development-kit-c64-and-fujinet),
+  [Apple II](https://github.com/joergr72idb/development-kit-apple2-and-fujinet) and
+  [CPC](https://github.com/joergr72idb/development-kit-cpc-and-m4)
+
+Written with [Claude Code](https://claude.com/claude-code).
+
+### Special thanks to Lord British
+
+The moons, the moon gates, the shrines and a world you walk through one step at a time: this game
+is a tribute to the role-playing games of my childhood. Lord British, your games were the best!
+Thank you for all the nights in front of the screen.
+
+— joergr72idb
+
 ## Running a server: keep it private
 
 The server is made for a LAN or a VPN among friends, **not for the open internet**. It has no
