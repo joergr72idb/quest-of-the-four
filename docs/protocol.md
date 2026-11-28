@@ -1,6 +1,6 @@
 # Quest Protocol 1
 
-Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt und die Zellbreite stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
+Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt, die Zellbreite und die Position des Spielers stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
 
 Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
 
@@ -19,6 +19,7 @@ Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „P
 | 9 | Inhalt einer Kartenzelle | **Tile-ID, jeder Client wählt Zeichen und Farbe selbst** | Gemeinsam ist allen sieben Plattformen nur druckbares ASCII. Mit Tile-IDs nutzen C64, Atari und CPC eigene Zeichensätze, der Apple IIe MouseText und die Terminals ein ASCII-Ersatzzeichen aus dieser Spezifikation. |
 | 10 | Sichtbarer Ausschnitt | **20×11 Zellen** | Entspricht dem gezeichneten Layout im Konzept. Weil die Karte einmal kommt, scrollt jeder Client seinen Ausschnitt selbst; das Protokoll überträgt keinen Ausschnitt. Ersetzt den 11×11-Ausschnitt mit der Bedingung `x < 22 && y < 22`, gilt jetzt `x < 20 && y < 11`. |
 | 11 | Zeichen pro Zelle | **2 Zeichen breit**, der Ausschnitt füllt die 40 Spalten | Im Prototyp auf dem Atari verglichen ([1 Zeichen](screenshots/atari-layout1.png), [2 Zeichen](screenshots/atari-layout2.png)): Mit 2 Zeichen sind die Zellen ungefähr quadratisch, Wächter bekommen eine zweiteilige Form und Spieler Figur plus Nummer. Unter dem Ausschnitt bleiben 13 Zeilen für Statusleiste und Meldungen. Betrifft nur die Clients mit 40 Spalten; das Protokoll ändert sich nicht. |
+| 12 | Position des Spielers im Ausschnitt | **Zelle 10 von 0–19, Zeile 5 von 0–10**; am Kartenrand bleibt der Ausschnitt stehen | Bei 20 Zellen gibt es keine Mitte: Zelle 10 liegt eine halbe Zelle rechts davon (Bildschirmspalten 20–21), links sind 10 Zellen zu sehen, rechts 9. Zeile 5 ist die echte Mitte. Ein 19 Zellen breiter Ausschnitt hätte eine echte Mitte, würde aber Entscheidung 10 ändern. Am Rand stehen bleiben heißt: Der Bildschirm ist immer voll Karte, der Spieler wandert dort aus der Mitte. Betrifft nur die Clients; das Protokoll ändert sich nicht. |
 
 ## Karte
 
@@ -94,7 +95,7 @@ Der Prototyp (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) 
 | 0x10 `FIGURES` | Server → Client | alle Figuren, je 4 Byte `[id][art][x][y]`; id 1–4 = Spieler, ab 5 Wächter; art 1 = Spieler, 2 = Wächter |
 | 0x12 `MSG` | Server → Client | ASCII-Text, höchstens 38 Byte, für die Meldungszeilen |
 
-Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), keine Regeln (kein Kampf, keine HP), Wächter laufen zufällig. Der Spieler steht im Ausschnitt in Spalte 10, Zeile 5; am Kartenrand bleibt der Ausschnitt stehen.
+Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), keine Regeln (kein Kampf, keine HP), Wächter laufen zufällig.
 
 ## Byte-Budget bei 9600 Baud
 
@@ -137,7 +138,7 @@ Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich 
 ## Noch offen
 
 - Regeldauern (z. B. Respawn nach 5 Ticks): in Ticks oder in Sekunden festlegen? In Ticks ändert sich ihre echte Dauer, wenn der Tick angepasst wird
-- Ausschnitt: Wo steht der Spieler bei 20 Spalten (Spalte 9 oder 10, es gibt keine Mitte; der Prototyp nimmt 10)? Schickt der Server alle Figuren oder nur die im Ausschnitt? Nur die im Ausschnitt spart Bytes und erschwert Schummeln, die Karte selbst kennt aber jeder Client ganz
+- Figuren: Schickt der Server alle Figuren oder nur die im Ausschnitt? Nur die im Ausschnitt spart Bytes und erschwert Schummeln, die Karte selbst kennt aber jeder Client ganz (der Prototyp schickt alle)
 - Die endgültige Tile-Liste (hängt von den Regeln ab)
 - Die Spiel-Frames 0x10–0x7F im Einzelnen (hängen von den Regeln ab)
 - Eingabe-Befehle: Bewegung, Pakt `P`/`Y`/`N`, `X`, Funksprüche `1`–`4`, auf dem Joystick abgebildet

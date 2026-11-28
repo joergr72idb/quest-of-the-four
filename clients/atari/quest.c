@@ -26,7 +26,7 @@
 #define MAP_MAX   64
 #define VIEW_W    20
 #define VIEW_H    11
-#define VIEW_PX   10            /* where the player stands in the viewport (column, row) */
+#define VIEW_PX   10            /* where the player stands in the viewport (cell, row), decision 12 */
 #define VIEW_PY   5
 #define VIEW_ROW  2             /* first screen row of the viewport */
 #define MAX_FIG   16
