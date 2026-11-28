@@ -180,6 +180,8 @@ class Server:
                     continue
                 if cmd[0] == "MOVE" and len(cmd) == 2 and cmd[1] in DIRS:
                     p.dir = cmd[1]
+                elif cmd[0] == "STEP" and len(cmd) == 2 and cmd[1] in DIRS and cmd[1] != "N":
+                    p.step = cmd[1]                     # one step at the next tick (keyboards)
                 elif cmd[0] == "BYE":
                     bye = True
                     break

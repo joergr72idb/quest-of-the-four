@@ -30,7 +30,7 @@ Im Browser:
 
 Im LAN mit mehreren Rechnern: den Server mit `--web-host 0.0.0.0` starten und den Atari-Client mit `make SERVER=<IP des Servers>` bauen. Auf einem echten Atari mit FujiNet: `quest.xex` auf die SD-Karte kopieren und booten.
 
-Bedienung am Atari: Joystick oder CTRL+Pfeiltasten. Laufen, in Gegner hineinlaufen = angreifen, über den Kern laufen = aufheben. **Q** beendet.
+Bedienung am Atari: Joystick (festhalten = weiterlaufen) oder CTRL+Pfeiltasten (ein Schritt pro Druck). Laufen, in Gegner hineinlaufen = angreifen, über den Kern laufen = aufheben. **Q** beendet.
 
 ## Was im Repo steckt
 
@@ -40,12 +40,14 @@ Bedienung am Atari: Joystick oder CTRL+Pfeiltasten. Laufen, in Gegner hineinlauf
 - `clients/atari/`: der Atari-XL-Client, gebaut mit dem Atari-Kit. Siehe [clients/atari/README.md](clients/atari/README.md).
 - `tools/quest_bot.py`: Bots in Python, die wie ein Retro-Client spielen. `--bots 3` drei Gegner, `--check --ticks 20` prüft das Protokoll, `--test-disconnect` den Umgang mit Abbrüchen (Server dafür mit `--silence 3 --hold 5`), `--flaky 45` lässt einen Bot alle 45 s die Verbindung verlieren.
 - `tools/tiles2atari.py`: macht aus `tiles.txt` den Atari-Zeichensatz.
+- `tools/mini_client.py`: Referenz-Client im Terminal, nur Python-Standardbibliothek. Zeigt das ganze Protokoll ohne Hardware-Details, als Vorlage für eigene Clients.
 
 ## Dokumente
 
 - [docs/konzept-check-2026-11-26.md](docs/konzept-check-2026-11-26.md): Konzept-Check gegen die GitHub-Basis (Quelle: Claude-Doc https://claude.ai/artifact/11uxuv8fNUb7JCU2iPndGG)
 - [docs/protocol.md](docs/protocol.md): Quest Protocol 1, Entwurf mit den Grundsatzentscheidungen vom 2026-11-28
 - [docs/rules.md](docs/rules.md): die Regeln v1
+- [docs/client-guide.md](docs/client-guide.md): **einen eigenen Client schreiben**, Schritt für Schritt mit einem echten Mitschnitt
 - [Konzeptpapier, Fassung 4 (26.11.2026)](docs/konzept-fassung-4-2026-11-26.pdf): Story, Regeln, Theme-Packs, Datenschutz, Messeaufbau. Wo es dem Protokoll widerspricht, gilt [`docs/protocol.md`](docs/protocol.md).
 
 ## Toolchains für die Clients

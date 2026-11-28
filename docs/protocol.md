@@ -2,6 +2,8 @@
 
 Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt, die Zellbreite, die Position des Spielers, welche Figuren der Server schickt und der Umgang mit Verbindungsabbrüchen und die Tile-Liste stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
 
+Wer einen Client schreiben will: [`client-guide.md`](client-guide.md) erklärt das Protokoll Schritt für Schritt, mit einem echten Mitschnitt.
+
 Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
 
 ## Entscheidungen (2026-11-28)
@@ -75,12 +77,12 @@ Server -> Client:
 
 | Was passiert | Server | Andere Spieler sehen |
 |---|---|---|
-| 15 s keine Zeile vom Client, oder TCP geschlossen | Figur wird gehalten, Verbindung geschlossen | Meldung `PLAYER n (NAME) AWAY`, die Figur als abwesend (`FIGURES` art 3) |
-| Client kommt innerhalb von 60 s mit seinem Token wieder | bekommt dieselbe Figur und denselben Token, `MAP` und `START` werden neu geschickt | `PLAYER n (NAME) IS BACK` |
+| 15 s keine Zeile vom Client, oder TCP geschlossen | Figur wird gehalten, Verbindung geschlossen | eine Meldung (Text aus dem Theme, Aetheria: `SPIELER n (NAME) IST WEG`), die Figur als abwesend (`FIGURES` Art 3) |
+| Client kommt innerhalb von 60 s mit seinem Token wieder | bekommt dieselbe Figur und denselben Token, `MAP` und `START` werden neu geschickt | `SPIELER n (NAME) IST ZURUECK` |
 | Client meldet sich mit dem Token, während die alte Verbindung noch offen ist (er hat den Abbruch zuerst gemerkt) | die neue Verbindung übernimmt, die alte wird geschlossen | nichts |
-| 60 s ohne Rückkehr | Figur entfernt, Platz frei | `PLAYER n (NAME) LEFT` |
-| Client sendet `BYE` | Figur sofort entfernt, kein Halten | `PLAYER n (NAME) LEFT` |
-| Token unbekannt oder abgelaufen | wie ein neuer Spieler | `NAME (PLATFORM) IS PLAYER n` |
+| 60 s ohne Rückkehr | Figur entfernt, Platz frei | `SPIELER n (NAME) IST GEGANGEN` |
+| Client sendet `BYE` | Figur sofort entfernt, kein Halten | `SPIELER n (NAME) IST GEGANGEN` |
+| Token unbekannt oder abgelaufen | wie ein neuer Spieler | `NAME IST SPIELER n (HAUS ...)` |
 
 Der Client verbindet sich nach einem Abbruch selbst neu (der Atari-Client: alle 2 s, bis zu 30-mal, also etwa so lange, wie der Server hält). Die Zeiten sind auf dem Server einstellbar (`--silence`, `--hold`); die Werte hier sind die Vorgaben.
 
@@ -130,7 +132,9 @@ Der Prototyp (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) 
 | Nachricht | Richtung | Inhalt |
 |---|---|---|
 | `START <tick-ms> <spieler> <token>` | Server → Client | Tick-Länge, die eigene Spielernummer 1–4 und der Token (Entscheidung 16) |
-| `MOVE <U\|D\|L\|R\|N>` | Client → Server | nur bei Änderung; der Server bewegt die Figur einen Schritt pro Tick, solange nicht `N` |
+| `MOVE <U\|D\|L\|R\|N>` | Client → Server | für den Joystick, nur bei Änderung; der Server bewegt die Figur einen Schritt pro Tick, solange nicht `N` |
+| `STEP <U\|D\|L\|R>` | Client → Server | für Tasten: genau ein Schritt beim nächsten Tick (seit 2026-11-28). `MOVE D` und gleich danach `MOVE N` kämen meist im selben Tick an und bewegten nichts. Kommt `STEP`, gilt es in diesem Tick vor `MOVE` |
+| `PING` | Client → Server | nach 5 s ohne eigene Zeile (Entscheidung 14) |
 | `BYE` | Client → Server | Verbindung beenden |
 | `ERR FULL`, `ERR EXPECTED HELLO` | Server → Client | danach schließt der Server die Verbindung |
 | Figuren-IDs | | 1–4 = Spieler, ab 5 die Wächter, danach der Kern |
@@ -161,7 +165,7 @@ Client -> Server, TCP 6540 (Textzeilen, mit CR oder LF abgeschlossen):
     HELLO <PLATFORM> <NAME> <VARIANT> [PIN [TOKEN]]   wie in Protocol 1 von retro-game-battle, Token siehe Verbindungsabbruch
 
 Server -> Client (Textzeilen):
-    WAIT ...                                    Lobby, bis 4 Plätze besetzt sind
+    WAIT ...                                    Lobby, bis 4 Plätze besetzt sind (noch nicht im Prototyp)
     MAP <w> <h> <bytes>                         danach folgen <bytes> Byte Tile-IDs, siehe Karte
     START <tick-ms> ...                         Tick-Länge in ms (Vorgabe 250); ab hier Binär-Frames
 
@@ -172,7 +176,7 @@ Server -> Client (binär, nach START):
     FF 00                                       TEXT: ab hier wieder Textzeilen
 
 Server -> Client (Textzeilen):
-    END ...
+    END ...                                     (noch nicht im Prototyp)
 ```
 
 Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich Textzeilen. Sie sind kurz und kommen selten.

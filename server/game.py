@@ -177,7 +177,8 @@ class Player:
         self.writer, self.fig = writer, fig
         self.token = secrets.token_hex(4).upper()      # for the reconnect (decision 16)
         self.away_since = None
-        self.dir = "N"
+        self.dir = "N"                                  # MOVE: held direction, N = stand
+        self.step = None                                # STEP: one step at the next tick (a key press)
         self.msgs = []
         self.lines_this_tick = 0
         self.waited = 0                                 # ticks spent on a slow cell (swamp)
@@ -331,7 +332,7 @@ class Game:
                 was_away = p.away_since is not None
                 if p.writer is not None:                # the old connection is still open
                     p.writer.close()
-                p.writer, p.away_since, p.dir = writer, None, "N"
+                p.writer, p.away_since, p.dir, p.step = writer, None, "N", None
                 p.fig.kind = KIND_PLAYER
                 p.sent = [None] * 8                     # the new connection gets the whole status
                 if was_away:
@@ -341,7 +342,7 @@ class Game:
         return None
 
     def away(self, p):
-        p.writer, p.away_since, p.dir = None, time.monotonic(), "N"
+        p.writer, p.away_since, p.dir, p.step = None, time.monotonic(), "N", None
         p.fig.kind = KIND_AWAY
         self.broadcast(self.t("away", name=p.name, slot=p.slot))
         self.note("away  P%d %s" % (p.slot, p.name))
@@ -384,17 +385,24 @@ class Game:
                 p.rune = None
 
     def move_player(self, p):
-        if p.dead_until or p.away_since is not None or p.dir == "N" or self.round_end:
-            p.waited = 0
+        # STEP (a key press) wins over MOVE (a held joystick) and is used up by one step
+        d = p.step or p.dir
+        if p.dead_until or p.away_since is not None or d == "N" or self.round_end:
+            p.waited, p.step = 0, None
             return
         if self.carrier is p and self.ticks % RULES["burden"] == 0:
-            return                                      # the burden of the core
+            return                                      # the burden of the core (a STEP waits)
+        if p.step:
+            self.try_step(p, d)
+            if not p.waited:                            # done, unless half way into the swamp
+                p.step = None
+            return
         for _ in range(2 if p.rune in ("SPD", "BOTH") else 1):
-            if not self.try_step(p) or self.round_end:
+            if not self.try_step(p, d) or self.round_end:
                 break
 
-    def try_step(self, p):
-        dx, dy = DIRS[p.dir]
+    def try_step(self, p, d):
+        dx, dy = DIRS[d]
         nx, ny = p.fig.x + dx, p.fig.y + dy
         if not self.walkable(nx, ny):
             p.waited = 0
@@ -469,7 +477,7 @@ class Game:
         if self.carrier is target:
             self.drop_core(target)
         target.dead_until = self.ticks + RULES["respawn"]
-        target.dir, target.rune = "N", None
+        target.dir, target.step, target.rune = "N", None, None
         target.msgs.append(self.t("fallen", n=RULES["respawn"]))
         if isinstance(by, Player):
             self.scores["duels"][by.slot - 1] += 1
@@ -502,7 +510,7 @@ class Game:
         self.carrier = None
         self.core.x, self.core.y = self.w // 2, self.h // 2
         for p in self.players.values():
-            p.dead_until, p.rune, p.waited, p.dir = 0, None, 0, "N"
+            p.dead_until, p.rune, p.waited, p.dir, p.step = 0, None, 0, "N", None
             p.fig.hp = p.fig.hpmax
             p.fig.x, p.fig.y = -1, -1                   # off the map while the others are placed
         for p in self.players.values():
