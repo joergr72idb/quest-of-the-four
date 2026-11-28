@@ -6,6 +6,10 @@
  *
  * Each cell is two characters wide, so the viewport fills the 40 columns (decision 11 in
  * docs/protocol.md). Joystick 1 or CTRL+arrows move, Q quits.
+ *
+ * Disconnects (decisions 14-16): PING after 5 s without sending anything; 10 s without a byte
+ * from the server counts as lost. Then the client reconnects by itself for about a minute and
+ * sends the token from START, so the server gives back the same figure.
  */
 #include <atari.h>
 #include <conio.h>
@@ -65,6 +69,8 @@ static char host[40] = SERVER_HOST;
 static char port[6] = SERVER_PORT;
 static char spec[64];
 static char text[64];
+static char token[12];                  /* from START, sent back when reconnecting */
+static unsigned char tries;             /* reconnect attempts since the last START */
 
 static unsigned char map[MAP_MAX * MAP_MAX];
 static unsigned char mw, mh, me;
@@ -78,6 +84,21 @@ static unsigned char fontbuf[2048];            /* the font goes to the 1 KB boun
 static unsigned char rx[128];
 static unsigned char rxpos, rxlen;
 static unsigned char lost;
+static unsigned int last_rx, last_tx;   /* jiffies of the last byte in, last line out */
+
+#define PING_AFTER   250                /* jiffies: 5 s (PAL; 4.2 s on NTSC) */
+#define SILENCE_LOST 500                /* 10 s without a byte from the server */
+
+static unsigned int jiffies(void)       /* the low 16 bits of RTCLOK, 50 per second (PAL) */
+{
+    unsigned char hi, lo;
+
+    do {
+        hi = OS.rtclok[1];
+        lo = OS.rtclok[2];
+    } while (hi != OS.rtclok[1]);       /* the VBI may count between the two reads */
+    return (hi << 8) | lo;
+}
 
 /* Fetches what has arrived. 0 = nothing new, 1 = bytes in rx, sets `lost` when the
    connection is gone. */
@@ -95,7 +116,7 @@ static unsigned char fill(void)
         return 0;
     }
     if (waiting == 0) {
-        if (!connected)
+        if (!connected || jiffies() - last_rx > SILENCE_LOST)
             lost = 1;
         return 0;
     }
@@ -108,6 +129,7 @@ static unsigned char fill(void)
         return 0;
     }
     rxlen = r;
+    last_rx = jiffies();
     return 1;
 }
 
@@ -145,6 +167,7 @@ static void send_line(const char *s)
     text[n] = 13;
     text[n + 1] = 10;
     network_write(spec, text, n + 2);
+    last_tx = jiffies();
 }
 
 /* ---- screen --------------------------------------------------------------------------- */
@@ -246,6 +269,9 @@ static void draw(void)
                     g = fig_id[i] == me ? INV : 0;
                     p[0] = G_PLAYER | g;
                     p[1] = internal('0' + fig_id[i]) | g;
+                } else if (fig_kind[i] == 3) {          /* player away (decision 15): number + z */
+                    p[0] = internal('0' + fig_id[i]);
+                    p[1] = internal('z');
                 } else {
                     p[0] = G_GUARD_L;
                     p[1] = G_GUARD_R;
@@ -278,9 +304,14 @@ static unsigned char stick(void)        /* 0 none, 1-4 = U D L R */
 #define KC_LEFT  0x86
 #define KC_RIGHT 0x87
 
+/* why a session ended */
+#define END_QUIT  0             /* Q: left on purpose (BYE) */
+#define END_LOST  1             /* connection gone: reconnect with the token */
+#define END_OTHER 2             /* refused or out of step: ask before connecting again */
+
 /* ---- the match ------------------------------------------------------------------------ */
 
-static void play(void)
+static unsigned char play(void)
 {
     static const char dirs[] = "NUDLR";
     static unsigned char payload[255];
@@ -297,7 +328,7 @@ static void play(void)
             OS.ch = 0xFF;
             if ((k & 0xBF) == KC_Q) {                   /* with or without Shift */
                 send_line("BYE");
-                return;
+                return END_QUIT;
             } else if (k == KC_UP) keydir = 1;
             else if (k == KC_DOWN) keydir = 2;
             else if (k == KC_LEFT) keydir = 3;
@@ -312,7 +343,8 @@ static void play(void)
             dir = now;
             sprintf(text, "MOVE %c", dirs[dir]);
             send_line(text);
-        }
+        } else if (jiffies() - last_tx > PING_AFTER)
+            send_line("PING");          /* still here (decision 14) */
 
         /* frames: [type][len][payload], parsed as the bytes come */
         while (fill()) {
@@ -321,7 +353,7 @@ static void play(void)
                 ftype = c;
                 if (ftype == 0x00) {    /* out of step: the protocol says reconnect */
                     message("OUT OF STEP (TYPE 0)");
-                    return;
+                    return END_LOST;
                 }
                 state = 1;
             } else if (state == 1) {
@@ -361,13 +393,13 @@ static void play(void)
                 break;                  /* back to the input once per tick */
             } else if (ftype == T_TEXT) {
                 message("SERVER ENDED THE MATCH");
-                return;
+                return END_OTHER;
             }
             /* unknown types: skipped by their length */
         }
         if (lost) {
-            message("CONNECTION CLOSED");
-            return;
+            message("CONNECTION LOST");
+            return END_LOST;
         }
     }
 }
@@ -384,9 +416,10 @@ static unsigned int number(const char **p)
     return n;
 }
 
-static void session(void)
+static unsigned char session(void)
 {
     static char line[48];
+    unsigned char result = END_OTHER;
     unsigned int n, i, w, h;
     const char *p;
     int c;
@@ -401,12 +434,17 @@ static void session(void)
     sprintf(spec, "N:TCP://%s:%s/", host, port);
     rxpos = rxlen = 0;
     lost = 0;
+    last_rx = jiffies();
     if (network_open(spec, OPEN_MODE_RW, OPEN_TRANS_NONE) != FN_ERR_OK) {
         cputs("NO CONNECTION\r\n");
         network_close(spec);
-        return;
+        return END_LOST;
     }
-    send_line("HELLO ATARI " PLAYER_NAME " ATARI");
+    if (token[0]) {                     /* reconnect: no PIN, then the token */
+        sprintf(line, "HELLO ATARI " PLAYER_NAME " ATARI - %s", token);
+        send_line(line);
+    } else
+        send_line("HELLO ATARI " PLAYER_NAME " ATARI");
 
     if (get_line(line, sizeof line) < 0)
         goto closed;
@@ -446,16 +484,25 @@ static void session(void)
     p = line + 6;
     number(&p);                                          /* the tick length: only for show */
     me = number(&p);
-    play();
+    for (i = 0; i < sizeof token - 1 && *p > ' '; ++i)   /* the token */
+        token[i] = *p++;
+    token[i] = 0;
+    tries = 0;
+    result = play();
     goto out;
 closed:
     cputs("CONNECTION CLOSED\r\n");
+    result = END_LOST;
 out:
     network_close(spec);
+    return result;
 }
 
 int main(void)
 {
+    unsigned char r;
+    unsigned int t;
+
     OS.soundr = 0;                      /* quiet SIO */
     OS.crsinh = 1;                      /* no cursor */
     screen = OS.savmsc;
@@ -467,7 +514,19 @@ int main(void)
     }
     setup_font();
     for (;;) {
-        session();
+        r = session();
+        if (r == END_LOST && tries < 30) {             /* about a minute, as long as the hold */
+            ++tries;
+            sprintf(text, "RECONNECTING (%u/30)...         ", tries);
+            put_str(23, 0, text);
+            t = jiffies();
+            while (jiffies() - t < 100)                 /* 2 s */
+                ;
+            continue;
+        }
+        tries = 0;
+        if (r == END_QUIT)
+            token[0] = 0;                               /* left on purpose: start as new */
         put_str(23, 0, "PRESS A KEY TO CONNECT AGAIN       ");
         OS.ch = 0xFF;
         cgetc();

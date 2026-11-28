@@ -1,6 +1,6 @@
 # Quest Protocol 1
 
-Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt, die Zellbreite, die Position des Spielers und welche Figuren der Server schickt, stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
+Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt, die Zellbreite, die Position des Spielers, welche Figuren der Server schickt und der Umgang mit Verbindungsabbrüchen stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
 
 Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
 
@@ -21,6 +21,9 @@ Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „P
 | 11 | Zeichen pro Zelle | **2 Zeichen breit**, der Ausschnitt füllt die 40 Spalten | Im Prototyp auf dem Atari verglichen ([1 Zeichen](screenshots/atari-layout1.png), [2 Zeichen](screenshots/atari-layout2.png)): Mit 2 Zeichen sind die Zellen ungefähr quadratisch, Wächter bekommen eine zweiteilige Form und Spieler Figur plus Nummer. Unter dem Ausschnitt bleiben 13 Zeilen für Statusleiste und Meldungen. Betrifft nur die Clients mit 40 Spalten; das Protokoll ändert sich nicht. |
 | 12 | Position des Spielers im Ausschnitt | **Zelle 10 von 0–19, Zeile 5 von 0–10**; am Kartenrand bleibt der Ausschnitt stehen | Bei 20 Zellen gibt es keine Mitte: Zelle 10 liegt eine halbe Zelle rechts davon (Bildschirmspalten 20–21), links sind 10 Zellen zu sehen, rechts 9. Zeile 5 ist die echte Mitte. Ein 19 Zellen breiter Ausschnitt hätte eine echte Mitte, würde aber Entscheidung 10 ändern. Am Rand stehen bleiben heißt: Der Bildschirm ist immer voll Karte, der Spieler wandert dort aus der Mitte. Betrifft nur die Clients; das Protokoll ändert sich nicht. |
 | 13 | Welche Figuren der Server schickt | **Nur die im Ausschnitt des Spielers** | Der Server kennt Karte und Positionen und rechnet den Ausschnitt jedes Spielers nach denselben Regeln wie der Client (Entscheidungen 10 und 12). Die Clients sind Open Source; schickte der Server alle Figuren, könnte ein umgebauter Client alle Spieler und Wächter auf der Karte zeigen, ein Vorteil beim Kopfgeld und in der Diplomatie. Spart außerdem Bytes. Die Clients ändern sich nicht: `FIGURES` ist ohnehin jeden Tick die vollständige Liste, eine fehlende Figur ist einfach nicht sichtbar. Ob Verbündete einander sehen, kommt mit den Regeln, als eigener Frame. |
+| 14 | Wie der Server einen Abbruch merkt | **`PING` nach 5 s ohne eigene Zeile, nach 15 s Stille gilt der Client als weg** | Clients senden `MOVE` nur bei Änderungen, ein stehender Spieler schweigt. Ein stiller WLAN-Ausfall fällt TCP oft erst nach Minuten auf, und bei QL, PDP-11 und CP/M hält die Brücke die Verbindung, auch wenn der Rechner aus ist. Umgekehrt gilt für den Client: 10 s ohne ein Byte vom Server (der jeden Tick sendet) heißt Verbindung weg. |
+| 15 | Was mit der Figur passiert | **60 s halten, dann entfernen**; `BYE` entfernt sofort | Die Figur bleibt stehen und ist als abwesend markiert; kommt der Spieler rechtzeitig zurück, spielt er weiter. Wie „geschützt“ im Spiel aussieht, kommt mit den Regeln. Wer mit `BYE` geht, will gehen: kein Halten. |
+| 16 | Wie ein zurückkehrender Spieler erkannt wird | **Token aus `START`**, beim Wiederverbinden in `HELLO` zurückgeschickt | Name und Plattform sind nicht eindeutig (zwei `ATARIXL`). Der Client hält den Token im RAM; er geht nur verloren, wenn das Programm neu startet. Ein abgelaufener oder unbekannter Token heißt: neuer Spieler. |
 
 ## Karte
 
@@ -47,6 +50,28 @@ Die Liste ist **vorläufig**. Welche Tiles es gibt, hängt von den Regeln ab. F�
 | 0x03–0x7F | noch frei | |
 
 Figuren (Spieler, Wächter) sind keine Tiles. Sie kommen in eigenen Spiel-Frames und werden über die Karte gezeichnet.
+
+## Verbindungsabbruch
+
+```
+Client -> Server:
+    HELLO <PLATFORM> <NAME> <VARIANT> [<PIN>|- [<TOKEN>]]   beim Wiederverbinden mit Token; ohne PIN steht dort -
+    PING                                                    nach 5 s ohne eigene Zeile
+
+Server -> Client:
+    START <tick-ms> <spieler> <token>                       Token: 8 Zeichen 0-9/A-F
+```
+
+| Was passiert | Server | Andere Spieler sehen |
+|---|---|---|
+| 15 s keine Zeile vom Client, oder TCP geschlossen | Figur wird gehalten, Verbindung geschlossen | Meldung `PLAYER n (NAME) AWAY`, die Figur als abwesend (`FIGURES` art 3) |
+| Client kommt innerhalb von 60 s mit seinem Token wieder | bekommt dieselbe Figur und denselben Token, `MAP` und `START` werden neu geschickt | `PLAYER n (NAME) IS BACK` |
+| Client meldet sich mit dem Token, während die alte Verbindung noch offen ist (er hat den Abbruch zuerst gemerkt) | die neue Verbindung übernimmt, die alte wird geschlossen | nichts |
+| 60 s ohne Rückkehr | Figur entfernt, Platz frei | `PLAYER n (NAME) LEFT` |
+| Client sendet `BYE` | Figur sofort entfernt, kein Halten | `PLAYER n (NAME) LEFT` |
+| Token unbekannt oder abgelaufen | wie ein neuer Spieler | `NAME (PLATFORM) IS PLAYER n` |
+
+Der Client verbindet sich nach einem Abbruch selbst neu (der Atari-Client: alle 2 s, bis zu 30-mal, also etwa so lange, wie der Server hält). Die Zeiten sind auf dem Server einstellbar (`--silence`, `--hold`); die Werte hier sind die Vorgaben.
 
 ## Aufbau der Binär-Frames
 
@@ -89,11 +114,11 @@ Der Prototyp (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) 
 
 | Nachricht | Richtung | Inhalt |
 |---|---|---|
-| `START <tick-ms> <spieler>` | Server → Client | Tick-Länge und die eigene Spielernummer 1–4 |
+| `START <tick-ms> <spieler> <token>` | Server → Client | Tick-Länge, die eigene Spielernummer 1–4 und der Token (Entscheidung 16) |
 | `MOVE <U\|D\|L\|R\|N>` | Client → Server | nur bei Änderung; der Server bewegt die Figur einen Schritt pro Tick, solange nicht `N` |
 | `BYE` | Client → Server | Verbindung beenden |
 | `ERR FULL`, `ERR EXPECTED HELLO` | Server → Client | danach schließt der Server die Verbindung |
-| 0x10 `FIGURES` | Server → Client | die Figuren im Ausschnitt des Spielers (Entscheidung 13), je 4 Byte `[id][art][x][y]`; id 1–4 = Spieler, ab 5 Wächter; art 1 = Spieler, 2 = Wächter |
+| 0x10 `FIGURES` | Server → Client | die Figuren im Ausschnitt des Spielers (Entscheidung 13), je 4 Byte `[id][art][x][y]`; id 1–4 = Spieler, ab 5 Wächter; art 1 = Spieler, 2 = Wächter, 3 = Spieler abwesend |
 | 0x12 `MSG` | Server → Client | ASCII-Text, höchstens 38 Byte, für die Meldungszeilen |
 
 Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), keine Regeln (kein Kampf, keine HP), Wächter laufen zufällig.
@@ -117,7 +142,7 @@ Was das kostet: Der Client braucht RAM für die Karte (4 KB bei 64×64) und eige
 
 ```
 Client -> Server, TCP 6540 (Textzeilen, mit CR oder LF abgeschlossen):
-    HELLO <PLATFORM> <NAME> <VARIANT> [PIN]    wie in Protocol 1 von retro-game-battle
+    HELLO <PLATFORM> <NAME> <VARIANT> [PIN [TOKEN]]   wie in Protocol 1 von retro-game-battle, Token siehe Verbindungsabbruch
 
 Server -> Client (Textzeilen):
     WAIT ...                                    Lobby, bis 4 Plätze besetzt sind
@@ -142,6 +167,5 @@ Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich 
 - Die endgültige Tile-Liste (hängt von den Regeln ab)
 - Die Spiel-Frames 0x10–0x7F im Einzelnen (hängen von den Regeln ab)
 - Eingabe-Befehle: Bewegung, Pakt `P`/`Y`/`N`, `X`, Funksprüche `1`–`4`, auf dem Joystick abgebildet
-- Was bei einem Verbindungsabbruch passiert (Reconnect, Platz an eine KI geben)
 - Brücke Seriell zu TCP für QL, PDP-11 und CP/M (läuft das in voller Länge über 9600 Baud?)
 - Ob die WebSocket-Anbindung (Port 8540) dieselben Frames transportiert

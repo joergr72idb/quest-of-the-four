@@ -14,6 +14,7 @@ Standard library only. The WebSocket port 8540 is not in the prototype yet.
 import argparse
 import asyncio
 import random
+import secrets
 import shutil
 import sys
 import time
@@ -27,6 +28,10 @@ T_TEXT = 0xFF           # back to text lines
 
 KIND_PLAYER = 1
 KIND_GUARDIAN = 2
+KIND_AWAY = 3           # a player whose connection is gone, held for HOLD seconds (decision 15)
+
+SILENCE = 15            # seconds without a line from the client = gone (decision 14)
+HOLD = 60               # seconds a gone player's figure is held for a reconnect (decision 15)
 
 FLOOR, WALL, WATER = 0x00, 0x01, 0x02
 WALKABLE = {FLOOR}
@@ -90,6 +95,8 @@ class Player:
     def __init__(self, slot, name, platform, writer, fig):
         self.slot, self.name, self.platform = slot, name, platform
         self.writer, self.fig = writer, fig
+        self.token = secrets.token_hex(4).upper()      # for the reconnect (decision 16)
+        self.away_since = None
         self.dir = "N"
         self.msgs = []
         self.lines_this_tick = 0
@@ -154,6 +161,32 @@ class Game:
         self.note("join  P%d %s %s" % (slot, platform, name))
         return p
 
+    def resume(self, token, writer):
+        """A returning client: the player with this token gets the new connection."""
+        for p in self.players.values():
+            if p.token == token:
+                was_away = p.away_since is not None
+                if p.writer is not None:                # the old connection is still open
+                    p.writer.close()
+                p.writer, p.away_since, p.dir = writer, None, "N"
+                p.fig.kind = KIND_PLAYER
+                if was_away:
+                    self.broadcast("PLAYER %d (%s) IS BACK" % (p.slot, p.name))
+                self.note("back  P%d %s" % (p.slot, p.name))
+                return p
+        return None
+
+    def away(self, p):
+        p.writer, p.away_since, p.dir = None, time.monotonic(), "N"
+        p.fig.kind = KIND_AWAY
+        self.broadcast("PLAYER %d (%s) AWAY" % (p.slot, p.name))
+        self.note("away  P%d %s" % (p.slot, p.name))
+
+    def expire(self, hold):
+        for p in list(self.players.values()):
+            if p.away_since is not None and time.monotonic() - p.away_since > hold:
+                self.leave(p)
+
     def leave(self, p):
         if self.players.get(p.slot) is p:
             del self.players[p.slot]
@@ -214,7 +247,8 @@ def render(game, port):
     for g in game.guardians:
         colour[g.x, g.y] = GUARD_RGB
     for p in game.players.values():
-        colour[p.fig.x, p.fig.y] = PLAYER_RGB[p.slot]
+        c = PLAYER_RGB[p.slot]
+        colour[p.fig.x, p.fig.y] = c if p.away_since is None else tuple(v // 3 for v in c)
 
     out = ["\x1b[H\x1b[0mQUEST OF THE FOUR - server prototype   TCP %d   tick %d ms   counter %3d\x1b[K\n"
            % (port, game.tick_ms, game.counter)]
@@ -229,7 +263,10 @@ def render(game, port):
     for slot in range(1, MAX_PLAYERS + 1):
         p = game.players.get(slot)
         r, g, b = PLAYER_RGB[slot]
-        if p:
+        if p and p.away_since is not None:
+            line = "P%d %-8s %-7s x %2d y %2d  AWAY %2d s" % (slot, p.name, p.platform, p.fig.x, p.fig.y,
+                                                         time.monotonic() - p.away_since)
+        elif p:
             line = "P%d %-8s %-7s x %2d y %2d  dir %s" % (slot, p.name, p.platform, p.fig.x, p.fig.y, p.dir)
         else:
             line = "P%d -" % slot
@@ -245,34 +282,43 @@ def render(game, port):
 # ---- network ------------------------------------------------------------------------------
 
 class Server:
-    def __init__(self, game, view, port):
+    def __init__(self, game, view, port, silence=SILENCE, hold=HOLD):
         self.game, self.view, self.port = game, view, port
+        self.silence, self.hold = silence, hold
 
     def log(self, text):
         self.game.note(text)
 
     async def handle(self, reader, writer):
         peer = writer.get_extra_info("peername")
-        p = None
+        p, bye = None, False
         try:
             line = await asyncio.wait_for(reader.readline(), 30)
+            # HELLO <PLATFORM> <NAME> <VARIANT> [PIN|-] [TOKEN]
             parts = line.decode("ascii", "replace").strip().split()
             if len(parts) < 3 or parts[0] != "HELLO":
                 writer.write(b"ERR EXPECTED HELLO\r\n")
                 return
             platform, name = parts[1][:8], parts[2][:8]
-            p = self.game.join(name, platform, writer)
+            if len(parts) >= 6:
+                p = self.game.resume(parts[5].upper(), writer)
+            if p is None:                               # new, or the token has run out
+                p = self.game.join(name, platform, writer)
             if p is None:
                 writer.write(b"ERR FULL\r\n")
                 self.log("full  %s %s from %s" % (platform, name, peer))
                 return
             g = self.game
             writer.write(b"MAP %d %d %d\r\n" % (g.w, g.h, len(g.map_bytes)) + g.map_bytes)
-            writer.write(b"START %d %d\r\n" % (g.tick_ms, p.slot))
+            writer.write(b"START %d %d %s\r\n" % (g.tick_ms, p.slot, p.token.encode()))
             await writer.drain()
             while True:
-                line = await reader.readline()
-                if not line:
+                try:
+                    line = await asyncio.wait_for(reader.readline(), self.silence)
+                except asyncio.TimeoutError:            # no line, not even PING (decision 14)
+                    self.log("quiet P%d for %d s" % (p.slot, self.silence))
+                    break
+                if not line or p.writer is not writer:  # closed, or taken over by a reconnect
                     break
                 cmd = line.decode("ascii", "replace").strip().upper().split()
                 p.lines_this_tick += 1
@@ -284,12 +330,17 @@ class Server:
                 if cmd[0] == "MOVE" and len(cmd) == 2 and cmd[1] in DIRS:
                     p.dir = cmd[1]
                 elif cmd[0] == "BYE":
+                    bye = True
                     break
+                # PING and anything else: only shows that the client is there
         except (asyncio.TimeoutError, ConnectionError, OSError):
             pass
         finally:
-            if p:
-                self.game.leave(p)
+            if p and p.writer is writer:                # not if a reconnect has taken over
+                if bye:
+                    self.game.leave(p)                  # left on purpose: no hold
+                else:
+                    self.game.away(p)
             try:
                 writer.close()
             except Exception:
@@ -302,7 +353,10 @@ class Server:
             nxt += g.tick_ms / 1000.0
             await asyncio.sleep(max(0.0, nxt - time.monotonic()))
             g.step()
+            g.expire(self.hold)
             for p in list(g.players.values()):
+                if p.writer is None:                    # away
+                    continue
                 try:
                     if p.writer.transport.get_write_buffer_size() > 4096:
                         continue                        # a slow client skips ticks (counter jumps)
@@ -320,6 +374,8 @@ async def main():
     ap.add_argument("--size", type=int, default=64, help="map width and height (16-64)")
     ap.add_argument("--seed", type=int, default=4)
     ap.add_argument("--no-view", action="store_true", help="no overview map, log lines instead")
+    ap.add_argument("--silence", type=int, default=SILENCE, help="seconds without a line = gone")
+    ap.add_argument("--hold", type=int, default=HOLD, help="seconds a gone player is held")
     a = ap.parse_args()
     size = max(16, min(64, a.size))
     view = not a.no_view and sys.stdout.isatty()
@@ -331,7 +387,7 @@ async def main():
             return
     game = Game(size, size, a.tick, a.seed)
     game.echo = not view
-    srv = Server(game, view, a.port)
+    srv = Server(game, view, a.port, a.silence, a.hold)
     server = await asyncio.start_server(srv.handle, "0.0.0.0", a.port)
     if view:
         sys.stdout.write("\x1b[?1049h\x1b[?25l")        # alternate screen, cursor off

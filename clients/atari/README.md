@@ -6,6 +6,7 @@ C with cc65 + fujinet-lib, built with the Atari kit (`devkits/development-kit-at
 - Own characters for floor, wall, water, player and guardian (copied ROM font, `CHBAS`).
 - Each cell is two characters wide, so the viewport fills the 40 columns (decision 11 in [`docs/protocol.md`](../../docs/protocol.md); one character per cell was tried and dropped).
 - Joystick 1 or CTRL+arrow keys move; **Q** quits. Your own figure is shown inverse.
+- Disconnects (decisions 14–16): sends `PING` after 5 s without a line, treats 10 s without data as a lost connection, then reconnects by itself every 2 s for about a minute with the token from `START` and gets its figure back. A player who is away is shown as number + `z`.
 
 ![The client by the lake](../../docs/screenshots/atari-layout2.png)
 

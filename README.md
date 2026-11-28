@@ -12,7 +12,7 @@ Status: Konzeptphase. Ein erster Prototyp von Server und Atari-Client läuft (20
 
 - `server/quest_server.py`: Server-Prototyp, nur Python-Standardbibliothek. TCP 6540, 250-ms-Tick, 64×64-Karte, bis zu 4 Spieler, 8 Wächter. Zeigt im Terminal die ganze Karte mit allen Figuren (`--no-view` für Logzeilen). WebSocket (8540) fehlt noch.
 - `clients/atari/`: Atari-XL-Client, gebaut mit dem Atari-Kit, 2 Zeichen pro Zelle. Siehe [clients/atari/README.md](clients/atari/README.md).
-- `tools/quest_bot.py`: Test-Client in Python. `--bots 3` lässt drei Figuren zufällig laufen, `--check --ticks 20` prüft das Protokoll.
+- `tools/quest_bot.py`: Test-Client in Python. `--bots 3` lässt drei Figuren zufällig laufen, `--check --ticks 20` prüft das Protokoll, `--test-disconnect` den Umgang mit Abbrüchen (Server dafür mit `--silence 3 --hold 5` starten).
 
 ```sh
 python3 server/quest_server.py               # Terminal 1 (braucht 64×46 Zeichen und Truecolor)
