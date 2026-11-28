@@ -2,7 +2,7 @@
 # (devkits/development-kit-c64-and-fujinet once its setup script has run there, otherwise a
 # checkout of the kit next to this repo).
 #
-#   make                              quest.prg + quest.d64 for the server 192.168.17.158:6540 (this machine)
+#   make                              quest.prg + quest.d64 for the server 127.0.0.1:6540, the same computer
 #   make SERVER=127.0.0.1             only this machine; for a real C64: the server's LAN address
 #   make run                          the kit's VICE + FujiNet-PC with quest.prg (joystick in port 2)
 #   make shot KEYS='wait 900; joy up 50'   headless run in the kit, last frame -> build/shot.png
@@ -19,7 +19,7 @@ FRAMES  ?= 1500
 KEYS    ?=
 export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 
-SERVER  ?= 192.168.17.158
+SERVER  ?= 127.0.0.1
 PORT    ?= 6540
 NAME    ?= C64
 THEME   ?= aetheria

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Makes the setup guide for the players: docs/handout/quest-setup-<lang>.pdf (English, German).
 
-    python3 tools/make_setup_guide.py                    both, for 192.168.17.158
-    python3 tools/make_setup_guide.py --server 10.0.0.5  another server address
+    python3 tools/make_setup_guide.py --server 10.0.0.5        both languages
+    python3 tools/make_setup_guide.py --server 10.0.0.5 de     German only
+
+The PDFs name your server's address and are meant for your players only: they are not in git.
 
 How to get onto the server over the VPN and start a client in an emulator on Windows, macOS or
 Linux. Uses the look and the PDF printing of tools/make_handout.py.
@@ -231,7 +233,7 @@ def build(lang, server):
 
 def main():
     ap = argparse.ArgumentParser(description="the players' setup guide as PDF")
-    ap.add_argument("--server", default="192.168.17.158", help="the server address the VPN players use")
+    ap.add_argument("--server", required=True, help="the server address the VPN players use")
     ap.add_argument("langs", nargs="*", default=["en", "de"])
     a = ap.parse_args()
     chrome = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")

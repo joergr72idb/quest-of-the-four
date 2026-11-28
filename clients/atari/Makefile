@@ -2,9 +2,9 @@
 # (devkits/development-kit-atari-xl-and-fujinet once its setup script has run there, otherwise a
 # checkout of the kit next to this repo).
 #
-#   make                              quest.xex for the server 192.168.17.158:6540 (this machine; the emulators reach it too)
+#   make                              quest.xex for the server 127.0.0.1:6540, the same computer
 #   make THEME=aetheria               font from themes/<THEME>/tiles.txt (the default)
-#   make SERVER=127.0.0.1             only this machine; for a real Atari: the server's LAN address
+#   make SERVER=10.0.0.5              another server; for a real Atari: the server's LAN address
 #   make run                          the kit's FujiNet-PC boots quest.xex, atari800 (joystick = cursor keys + Space)
 #   make shot KEYS='wait 500; joy right 50'   headless run in the kit, last frame -> build/shot.png
 #   make run NETSIO_PORT=9996 WEB_PORT=8002   other ports (default 9997/8000, as in the kit)
@@ -26,7 +26,7 @@ FRAMES  ?= 900
 KEYS    ?=
 export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 
-SERVER  ?= 192.168.17.158
+SERVER  ?= 127.0.0.1
 PORT    ?= 6540
 NAME    ?= ATARIXL
 THEME   ?= aetheria

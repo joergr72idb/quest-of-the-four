@@ -25,7 +25,7 @@ The firmware draws slowly, so the core redraws only the cells that changed. With
 
 ```sh
 cd clients/cpc
-make                                      # QUEST.BIN + quest.dsk for the server 192.168.17.158:6540
+make                                      # QUEST.BIN + quest.dsk for the server 127.0.0.1:6540 (the same computer)
 make run                                  # copies QUEST.BIN to the emulated M4's SD card, opens the emulator: RUN"QUEST"
 make shot KEYS='wait 800; joy right 300'  # headless in real time, screenshot -> build/shot.png
 ```

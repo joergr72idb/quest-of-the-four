@@ -2,7 +2,7 @@
 # (devkits/development-kit-cpc-and-m4: SDCC, lib/cpc, lib/m4, tools/cpcbin.py, iDSK) and
 # fujinet-network-cpc (../../lib/fujinet-network-cpc: fujinet-lib's network calls on the M4).
 #
-#   make                              QUEST.BIN + quest.dsk for the server 192.168.17.158:6540
+#   make                              QUEST.BIN + quest.dsk for the server 127.0.0.1:6540, the same computer
 #   make SERVER=127.0.0.1             only this machine; for a real CPC: the server's LAN address
 #   make sd                           copy QUEST.BIN onto the kit's emulated M4 SD card
 #   make run                          the kit's emulator with the M4 (then: RUN"QUEST")
@@ -19,7 +19,7 @@ IDSK    := $(DEV)/opt/idsk/iDSK
 FRAMES  ?= 1500
 KEYS    ?=
 
-SERVER  ?= 192.168.17.158
+SERVER  ?= 127.0.0.1
 PORT    ?= 6540
 NAME    ?= CPC
 THEME   ?= aetheria

@@ -26,7 +26,7 @@ How the memory is laid out:
 
 ```sh
 cd clients/c64
-make                                      # quest.prg + quest.d64 for the server 192.168.17.158:6540
+make                                      # quest.prg + quest.d64 for the server 127.0.0.1:6540 (the same computer)
 make run                                  # the kit's VICE + FujiNet-PC with quest.prg
 make shot KEYS='wait 900; joy down 60'    # headless, last frame -> build/shot.png, text -> build/shot.txt
 ```

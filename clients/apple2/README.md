@@ -31,7 +31,7 @@ The Apple II has no timer. Its clock counts vertical blanks while the program po
 
 ```sh
 cd clients/apple2
-make                                      # quest.po (ProDOS boot disk) for the server 192.168.17.158:6540
+make                                      # quest.po (ProDOS boot disk) for the server 127.0.0.1:6540 (the same computer)
 make shot KEYS='wait 900; joy down 60'    # headless in the kit, last frame -> build/shot.png
 ```
 

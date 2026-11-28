@@ -29,7 +29,7 @@ The kit must be set up once (see its README: `tools/setup-linux.sh` or `tools/se
 ```sh
 python3 server/quest_server.py            # from the repo root, in its own terminal
 cd clients/atari
-make                                      # quest.xex for the server 192.168.17.158:6540 (this machine)
+make                                      # quest.xex for the server 127.0.0.1:6540 (the same computer)
 make run                                  # FujiNet-PC boots quest.xex in atari800 (joystick = cursor keys + Space)
 make shot KEYS='wait 500; joy up 200'     # headless, last frame -> build/shot.png
 make SERVER=10.0.0.5 PORT=6540            # another server

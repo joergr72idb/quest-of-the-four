@@ -7,7 +7,7 @@ order and with the same names, and draws the same 40x24 screen with the ASCII su
 docs/protocol.md. The step by step walk through is docs/client-guide.md.
 
     python3 tools/mini_client.py                          play in this terminal (server on 127.0.0.1:6540)
-    python3 tools/mini_client.py --host 192.168.17.138    another server
+    python3 tools/mini_client.py --host 10.0.0.5          another server
     python3 tools/mini_client.py --dump 40 --steps DDDRR  no terminal UI: one STEP per tick from
                                                           the list, after 40 ticks print the screen
 

@@ -38,7 +38,7 @@ In the browser:
 - http://127.0.0.1:8541/map: the cloth map with the war barometer, the champions and the moons
 - http://127.0.0.1:8541/chronicle: the chronicle, shows each event as a pixel scene, with sound (click once). `?silent` leaves out the sound and the click (a silent screen); `?replay` plays the latest big event at once, `?replay=VICTORY` the latest of that type
 
-In a LAN with several computers: start the server with `--web-host 0.0.0.0` (for the browser screens) and build the clients with `make SERVER=<server IP>` (the default is 192.168.17.158, this machine). On a real Atari with FujiNet: copy `quest.xex` to the SD card and boot it.
+In a LAN with several computers: start the server with `--web-host 0.0.0.0` (for the browser screens) and build the clients with `make SERVER=<server IP>` (the default is 127.0.0.1: server and emulator on the same computer). On a real Atari with FujiNet: copy `quest.xex` to the SD card and boot it.
 
 Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one step per press). Walking into an enemy attacks it, walking over the core picks it up. Pacts: `P` + `1`–`4`, `Y`/`N`, `X` to break, `1`–`4` radio messages; on the joystick fire + direction (the houses sit N/S/W/E), fire alone = yes, fire held 3 s = break. **Q** quits.
 
@@ -47,7 +47,7 @@ Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one st
 - `server/quest_server.py`: the server, Python standard library only. TCP 6540, 450 ms tick, 64×64 map, `--difficulty easy` for first games (`--size 33` for the fair arena). Shows the whole map in the terminal (`--no-view` for log lines), and `/map` and `/chronicle` in the browser (port 8541, `--web 0` turns them off). The war barometer is kept in `server/data/`. WebSocket (8540) is still missing.
 - `server/game.py`: rules v2, all numbers in `RULES` and `GUARDIANS`.
 - `themes/aetheria/`: the theme pack: `theme.json` (all texts), `tiles.txt` (the graphics as readable pixel grids, for the Atari and the browser).
-- `clients/`: the retro clients in C. `common/` is the shared core (protocol and game flow, [README](clients/common/README.md)); [`atari/`](clients/atari/README.md), [`c64/`](clients/c64/README.md), [`apple2/`](clients/apple2/README.md) and [`cpc/`](clients/cpc/README.md) each add their `platform.c` (screen, font, joystick, keyboard) and are built with their kit (`make`, `make run`, `make shot`). The default server is 192.168.17.158:6540; `make SERVER=... PORT=...` builds for another.
+- `clients/`: the retro clients in C. `common/` is the shared core (protocol and game flow, [README](clients/common/README.md)); [`atari/`](clients/atari/README.md), [`c64/`](clients/c64/README.md), [`apple2/`](clients/apple2/README.md) and [`cpc/`](clients/cpc/README.md) each add their `platform.c` (screen, font, joystick, keyboard) and are built with their kit (`make`, `make run`, `make shot`). The default server is 127.0.0.1:6540; `make SERVER=... PORT=...` builds for another.
 - `tools/quest_bot.py`: bots in Python that play like a retro client. `--bots 3` three opponents, `--check --ticks 20` checks the protocol, `--test-disconnect` the handling of lost connections (start the server with `--silence 3 --hold 5` for it), `--flaky 45` makes one bot lose its connection every 45 s.
 - `tools/tiles2atari.py`: turns `tiles.txt` into the Atari font.
 - `tools/mini_client.py`: reference client for a terminal, Python standard library only. Shows the whole protocol without hardware details, as a template for your own client.
@@ -55,7 +55,7 @@ Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one st
 ## Documents
 
 - **Players' handout** (2 pages, A4): [English](docs/handout/quest-handout-en.pdf) · [Deutsch](docs/handout/quest-handout-de.pdf). Rebuilt from the theme and `RULES` with `python3 tools/make_handout.py`.
-- **Setup guide for players** (VPN, emulators, clients; 2 pages): [English](docs/handout/quest-setup-en.pdf) · [Deutsch](docs/handout/quest-setup-de.pdf). `python3 tools/make_setup_guide.py --server <address>` rebuilds it; `tools/make_dist.sh` builds the four client files to hand out into `dist/` (not in git: the Apple disk contains ProDOS).
+- **Setup guide for players** (VPN, emulators, clients; 2 pages, English and German): `python3 tools/make_setup_guide.py --server <address>` makes it for your server, into `docs/handout/` (not in git: it names your server's address). `tools/make_dist.sh <address>` builds the four client files to hand out into `dist/` (not in git: the Apple disk contains ProDOS).
 - [docs/client-guide.md](docs/client-guide.md): **writing your own client**, step by step with a real byte dump of a session
 - [docs/protocol.md](docs/protocol.md): Quest Protocol 1, draft with the decisions of 2026-11-28
 - [docs/rules.md](docs/rules.md): rules v1
@@ -86,6 +86,15 @@ git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb
 
 There are no kits yet for the QL, PDP-11 and CP/M.
 
+## Running a server: keep it private
+
+The server is made for a LAN or a VPN among friends, **not for the open internet**. It has no
+accounts and no encryption: a seat is protected only by an optional PIN, sent in plain text,
+and the browser screens (`/map`, `/chronicle`) have no login. Don't forward its ports (6540,
+8541) on your router. To play with friends elsewhere, give them access to your network through
+a VPN, as the setup guide describes.
+
 ## Licence
 
-GPL-3.0-or-later, see [LICENSE](LICENSE).
+GPL-3.0-or-later, see [LICENSE](LICENSE). This covers the code and the theme packs (graphics
+and texts in `themes/`), see [themes/aetheria/CREDITS.md](themes/aetheria/CREDITS.md).
