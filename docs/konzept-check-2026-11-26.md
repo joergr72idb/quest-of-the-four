@@ -53,7 +53,6 @@ Weitere Punkte:
 - **„ANSI-C89“ und `<stdint.h>`:** `<stdint.h>` ist erst C99. cc65 und SDCC kommen damit klar; DECUS C auf RT-11 ist nach meinem Wissen eher K&R-C, bei C68 bin ich unsicher. Für die PDP-11 früh testen, ob der Core kompiliert.
 - **Kein HTTPS auf dem CPC:** Die M4-Lib kennt kein TLS. Raw TCP ist richtig, auf einem öffentlichen VPS läuft aber alles unverschlüsselt.
 - **CPC nie auf echter Hardware getestet:** Laut README lief die Lib nur im Emulator CPCSyntaxError. Das sollte vor der Messe passieren. Code-Größe der Lib: etwa 11,9 KB voll, 3,3 KB nur TCP.
-  <!-- TODO: Emulatorname im Original-Doc verstümmelt, korrekten Namen eintragen. -->
 - **Anti-Bot-Schutz:** Challenge plus CRC16 ist bei Open Source nur eine Hürde für Anfänger. Für den 24/7-Server braucht es zusätzlich Rate-Limits, IP-Sperren und serverseitige Plausibilitätsprüfung.
 
 ## Im Konzept noch nicht geregelt
