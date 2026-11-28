@@ -5,6 +5,8 @@
     python3 tools/quest_bot.py --bots 3              three bots at once
     python3 tools/quest_bot.py --check --ticks 20    protocol check: exits 0 when MAP, START,
                                                      the frames and the TICK counter are right
+    python3 tools/quest_bot.py --bots 3 --flaky 45   one of the three drops its connection every
+                                                     45 s and comes back after 5 s with its token
     python3 tools/quest_bot.py --test-disconnect     disconnect handling (decisions 14-16); start
                                                      the server with --silence 3 --hold 5 for it
 
@@ -55,14 +57,27 @@ async def read_frame(reader):
     return ftype, await reader.readexactly(length)
 
 
-async def bot(host, port, name, ticks, seed):
+async def bot(host, port, name, ticks, seed, flaky=0):
+    """Walks like a player: keeps a direction for a while, turns when blocked. With flaky,
+    drops the connection every `flaky` seconds (no BYE) and comes back after 5 s with its token."""
     rng = random.Random(seed)
     reader, writer, (w, h), tick_ms, me, token = await connect(host, port, name)
     print("%s: map %dx%d, tick %d ms, player %d, token %s" % (name, w, h, tick_ms, me, token))
 
     last, seen, figures, msgs = None, 0, {}, []
     last_sent = time.monotonic()
+    direction, keep, pos = "N", 0, None
+    drop_at = time.monotonic() + flaky if flaky else None
     while ticks == 0 or seen < ticks:
+        if drop_at and time.monotonic() > drop_at:
+            print("%s: dropping the connection (flaky), back in 5 s" % name)
+            writer.transport.abort()
+            await asyncio.sleep(5)
+            reader, writer, _, _, me2, token2 = await connect(host, port, name, token)
+            print("%s: back as player %d (%s)" % (name, me2, "same" if me2 == me else "NEW"))
+            me, token, last, direction, keep = me2, token2, None, "N", 0
+            last_sent = time.monotonic()
+            drop_at = time.monotonic() + flaky
         ftype, payload = await read_frame(reader)
         if ftype == T_FIGURES:
             if len(payload) % 4:
@@ -80,12 +95,17 @@ async def bot(host, port, name, ticks, seed):
             last, seen = c, seen + 1
             if me not in figures:
                 raise ProtocolError("own figure missing")
-            if rng.random() < 0.15:
-                writer.write(b"MOVE %s\r\n" % rng.choice("UDLRN").encode())
+            now_pos = figures[me][1:]
+            keep -= 1
+            if keep <= 0 or (direction != "N" and now_pos == pos):     # time to turn, or blocked
+                direction = rng.choice("UDLR") if rng.random() < 0.9 else "N"
+                keep = rng.randint(4, 16)
+                writer.write(b"MOVE %s\r\n" % direction.encode())
                 last_sent = time.monotonic()
             elif time.monotonic() - last_sent > PING_AFTER:
                 writer.write(b"PING\r\n")
                 last_sent = time.monotonic()
+            pos = now_pos
         elif ftype == T_TEXT:
             print("%s: back to text: %r" % (name, await reader.readline()))
             break
@@ -169,13 +189,15 @@ async def main():
     ap.add_argument("--bots", type=int, default=1)
     ap.add_argument("--ticks", type=int, default=0, help="stop after N ticks (0 = run until Ctrl-C)")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--flaky", type=int, default=0, help="the first bot drops its connection every N s")
     ap.add_argument("--test-disconnect", action="store_true")
     a = ap.parse_args()
     try:
         if a.test_disconnect:
             await test_disconnect(a.host, a.port)
         else:
-            await asyncio.gather(*(bot(a.host, a.port, "BOT%d" % (i + 1), a.ticks, i)
+            await asyncio.gather(*(bot(a.host, a.port, "BOT%d" % (i + 1), a.ticks, i,
+                                       a.flaky if i == 0 else 0)
                                    for i in range(a.bots)))
     except ProtocolError as e:
         print("PROTOCOL ERROR:", e)

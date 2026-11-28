@@ -13,6 +13,7 @@ Standard library only. The WebSocket port 8540 is not in the prototype yet.
 """
 import argparse
 import asyncio
+import json
 import random
 import secrets
 import shutil
@@ -279,6 +280,113 @@ def render(game, port):
     sys.stdout.flush()
 
 
+# ---- the spectator page in the browser ----------------------------------------------------
+
+WEB_PAGE = r"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest of the Four</title>
+<style>
+  :root { --bg:#111318; --panel:#1b1e25; --text:#d8dbe2; --dim:#8a8f9c; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  main { display:flex; flex-wrap:wrap; gap:16px; padding:16px; }
+  canvas { background:#000; image-rendering:pixelated; max-width:100%; height:auto; border:1px solid #333; }
+  aside { background:var(--panel); padding:12px 16px; min-width:300px; flex:1; border-radius:6px; }
+  h1 { font-size:16px; margin:0 0 8px; } h2 { font-size:13px; color:var(--dim); margin:14px 0 6px; font-weight:normal; }
+  .p { display:flex; gap:8px; align-items:center; } .sw { width:12px; height:12px; display:inline-block; }
+  .away { color:var(--dim); } #log div { white-space:pre; color:var(--dim); } #status { color:var(--dim); }
+</style></head><body><main>
+<canvas id="c" width="640" height="640"></canvas>
+<aside><h1>Quest of the Four</h1><div id="status">connecting...</div>
+<h2>Players (frame = what the client sees: 20&times;11)</h2><div id="players"></div>
+<h2>Log</h2><div id="log"></div></aside></main>
+<script>
+const TILE = ["#282830", "#aaaaaa", "#1e46c8"], PL = {1:"#e63c3c", 2:"#3cd23c", 3:"#f0d228", 4:"#3cc8e6"};
+const c = document.getElementById("c"), g = c.getContext("2d");
+let map = null, W = 0, H = 0, S = 10;
+async function loadMap() {
+  const m = await (await fetch("map")).json();
+  W = m.w; H = m.h; map = m.cells; S = Math.floor(640 / Math.max(W, H));
+  c.width = W * S; c.height = H * S;
+}
+function draw(st) {
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    g.fillStyle = TILE[map.charCodeAt(y * W + x) - 48] || "#f00"; g.fillRect(x * S, y * S, S, S);
+  }
+  for (const f of st.guardians) {
+    g.fillStyle = "#c83cc8"; g.beginPath(); g.arc(f.x * S + S / 2, f.y * S + S / 2, S / 2 - 1, 0, 7); g.fill();
+  }
+  for (const p of st.players) {
+    g.globalAlpha = p.away === null ? 1 : 0.35;
+    g.strokeStyle = PL[p.slot]; g.lineWidth = 2;
+    g.strokeRect(p.view[0] * S + 1, p.view[1] * S + 1, 20 * S - 2, 11 * S - 2);
+    g.fillStyle = PL[p.slot]; g.fillRect(p.x * S, p.y * S, S, S);
+    g.fillStyle = "#000"; g.font = "bold " + (S - 1) + "px monospace"; g.fillText(p.slot, p.x * S + S / 4, p.y * S + S - 2);
+    g.globalAlpha = 1;
+  }
+  document.getElementById("status").textContent =
+    "TCP " + st.port + " · tick " + st.tick + " ms · counter " + st.counter + " · map " + W + "\u00d7" + H;
+  let h = "";
+  for (let s = 1; s <= 4; s++) {
+    const p = st.players.find(q => q.slot === s);
+    const t = p ? (p.name + " (" + p.platform + ") x " + p.x + " y " + p.y +
+                   (p.away === null ? " dir " + p.dir : " AWAY " + p.away + " s")) : "-";
+    h += '<div class="p' + (p && p.away !== null ? " away" : "") + '"><span class="sw" style="background:' + PL[s] +
+         '"></span>P' + s + " " + t.replace(/</g, "&lt;") + "</div>";
+  }
+  document.getElementById("players").innerHTML = h;
+  document.getElementById("log").innerHTML = st.log.map(l => "<div>" + l.replace(/</g, "&lt;") + "</div>").join("");
+}
+async function loop() {
+  try { if (!map) await loadMap(); draw(await (await fetch("state")).json()); }
+  catch (e) { document.getElementById("status").textContent = "server not reachable"; map = null; }
+  setTimeout(loop, 250);
+}
+loop();
+</script></body></html>
+"""
+
+
+def web_state(game, port):
+    now = time.monotonic()
+    return {
+        "port": port, "tick": game.tick_ms, "counter": game.counter,
+        "guardians": [{"x": f.x, "y": f.y} for f in game.guardians],
+        "players": [{"slot": p.slot, "name": p.name, "platform": p.platform, "x": p.fig.x, "y": p.fig.y,
+                     "dir": p.dir, "view": list(game.viewport(p)),
+                     "away": None if p.away_since is None else int(now - p.away_since)}
+                    for p in sorted(game.players.values(), key=lambda p: p.slot)],
+        "log": game.log[-8:],
+    }
+
+
+async def web_handle(game, port, reader, writer):
+    """A tiny read-only HTTP server: / (the page), /map, /state. Spectators only."""
+    try:
+        request = (await asyncio.wait_for(reader.readline(), 5)).decode("latin-1").split()
+        while (await asyncio.wait_for(reader.readline(), 5)) not in (b"\r\n", b"\n", b""):
+            pass
+        path = request[1] if len(request) > 1 else "/"
+        if path == "/":
+            body, ctype = WEB_PAGE.encode(), "text/html; charset=utf-8"
+        elif path == "/map":
+            body = json.dumps({"w": game.w, "h": game.h,
+                               "cells": "".join(chr(48 + c) for c in game.map_bytes)}).encode()
+            ctype = "application/json"
+        elif path == "/state":
+            body, ctype = json.dumps(web_state(game, port)).encode(), "application/json"
+        else:
+            writer.write(b"HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+            return
+        writer.write(b"HTTP/1.0 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n"
+                     b"Cache-Control: no-store\r\n\r\n" % (ctype.encode(), len(body)) + body)
+        await writer.drain()
+    except Exception:
+        pass
+    finally:
+        writer.close()
+
+
 # ---- network ------------------------------------------------------------------------------
 
 class Server:
@@ -376,6 +484,8 @@ async def main():
     ap.add_argument("--no-view", action="store_true", help="no overview map, log lines instead")
     ap.add_argument("--silence", type=int, default=SILENCE, help="seconds without a line = gone")
     ap.add_argument("--hold", type=int, default=HOLD, help="seconds a gone player is held")
+    ap.add_argument("--web", type=int, default=8541, help="spectator page in the browser (0 = off)")
+    ap.add_argument("--web-host", default="127.0.0.1", help="address for the spectator page")
     a = ap.parse_args()
     size = max(16, min(64, a.size))
     view = not a.no_view and sys.stdout.isatty()
@@ -389,6 +499,9 @@ async def main():
     game.echo = not view
     srv = Server(game, view, a.port, a.silence, a.hold)
     server = await asyncio.start_server(srv.handle, "0.0.0.0", a.port)
+    if a.web:
+        await asyncio.start_server(lambda r, w: web_handle(game, a.port, r, w), a.web_host, a.web)
+        game.note("spectator page http://%s:%d/" % (a.web_host, a.web))
     if view:
         sys.stdout.write("\x1b[?1049h\x1b[?25l")        # alternate screen, cursor off
     else:

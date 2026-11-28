@@ -10,9 +10,13 @@ Status: Konzeptphase. Ein erster Prototyp von Server und Atari-Client läuft (20
 |---|---|
 | ![Server](docs/screenshots/server-view.png) | ![Atari XL](docs/screenshots/atari-layout2.png) |
 
-- `server/quest_server.py`: Server-Prototyp, nur Python-Standardbibliothek. TCP 6540, 250-ms-Tick, 64×64-Karte, bis zu 4 Spieler, 8 Wächter. Zeigt im Terminal die ganze Karte mit allen Figuren (`--no-view` für Logzeilen). WebSocket (8540) fehlt noch.
+Zuschauerseite im Browser (die Rahmen zeigen, was jeder Client sieht):
+
+![Zuschauerseite](docs/screenshots/spectator-web.png)
+
+- `server/quest_server.py`: Server-Prototyp, nur Python-Standardbibliothek. TCP 6540, 250-ms-Tick, 64×64-Karte, bis zu 4 Spieler, 8 Wächter. Zeigt im Terminal die ganze Karte mit allen Figuren (`--no-view` für Logzeilen) und im Browser eine Zuschauerseite auf http://127.0.0.1:8541/ mit den Ausschnitten aller Spieler (`--web 0` schaltet sie ab, `--web-host 0.0.0.0` macht sie im LAN erreichbar; der Port ist vorläufig). WebSocket (8540) fehlt noch.
 - `clients/atari/`: Atari-XL-Client, gebaut mit dem Atari-Kit, 2 Zeichen pro Zelle. Siehe [clients/atari/README.md](clients/atari/README.md).
-- `tools/quest_bot.py`: Test-Client in Python. `--bots 3` lässt drei Figuren zufällig laufen, `--check --ticks 20` prüft das Protokoll, `--test-disconnect` den Umgang mit Abbrüchen (Server dafür mit `--silence 3 --hold 5` starten).
+- `tools/quest_bot.py`: Test-Client in Python. `--bots 3` lässt drei Figuren herumlaufen, `--flaky 45` lässt die erste alle 45 s die Verbindung verlieren und mit ihrem Token zurückkommen, `--check --ticks 20` prüft das Protokoll, `--test-disconnect` den Umgang mit Abbrüchen (Server dafür mit `--silence 3 --hold 5` starten).
 
 ```sh
 python3 server/quest_server.py               # Terminal 1 (braucht 64×46 Zeichen und Truecolor)
