@@ -2,11 +2,12 @@
 
 As of 2026-11-28, Quest Protocol 1 (draft). This guide explains step by step what a client has to do, with a real recording of a session. [`protocol.md`](protocol.md) is binding; where this guide says something else, the protocol wins. A client does **not** need to know the rules of the game: the server decides everything and sends finished texts.
 
-Two clients to read along with, both built with the same names and in the same order:
+Code to read along with, built with the same names and in the same order:
 
 | File | What | Read it for |
 |---|---|---|
-| [`clients/atari/quest.c`](../clients/atari/quest.c) | Atari XL/XE with FujiNet, C (cc65 + fujinet-lib), about 700 lines with comments | a client in C on an 8-bit machine. Each part is tagged `[PROTOCOL]` (the same everywhere: take it over) or `[ATARI]` (replace it) |
+| [`clients/common/quest_core.c`](../clients/common/quest_core.c) | the shared core of the four retro clients (Atari, C64, Apple II, CPC), C, about 500 lines with comments | the protocol in C on an 8-bit machine: everything except screen, keys and joystick |
+| [`clients/common/quest_platform.h`](../clients/common/quest_platform.h) and `clients/<machine>/platform.c` | what each machine adds: screen, characters, colours, joystick, keyboard, clock | a new port: write one more `platform.c` ([how](../clients/common/README.md#a-client-for-another-machine)) |
 | [`tools/mini_client.py`](../tools/mini_client.py) | terminal client in Python, about 350 lines, standard library only | the protocol without hardware details, and for trying things out |
 
 ## What a client needs
@@ -18,12 +19,12 @@ Two clients to read along with, both built with the same names and in the same o
 
 ### Network code: the same on four platforms
 
-`quest.c` uses only six network functions: `network_init`, `network_open`, `network_status`, `network_read_nb`, `network_write`, `network_close`. They exist with the same names and parameters
+`quest_core.c` uses only six network functions: `network_init`, `network_open`, `network_status`, `network_read_nb`, `network_write`, `network_close`. They exist with the same names and parameters
 
 - on the Atari, C64 and Apple II in fujinet-lib (in the devkits, see the [README](../README.md#toolchains-for-the-clients)),
 - on the CPC with M4 in [`lib/fujinet-network-cpc/`](../lib/fujinet-network-cpc/include/fujinet-network.h).
 
-So the "receiving" and "the match" parts of `quest.c` can be taken over almost unchanged. What has to be written anew: screen, font, joystick and keyboard.
+So on these four machines the core is used unchanged: all four clients compile the same `quest_core.c`. What each one adds is its `platform.c`: screen, font, joystick, keyboard and a clock, 200 to 330 lines each.
 
 ## The flow in seven steps
 
@@ -110,7 +111,7 @@ After `START` only frames come:
 
 **The most important rule: TCP knows no frame boundaries.** One read can return half a frame, three frames, or the end of one and the start of the next. So a client must never assume that a read holds exactly one frame. Two ways that both work:
 
-1. **Byte by byte with a state machine** (`quest.c`, function `play()`): saves RAM and needs no buffer handling.
+1. **Byte by byte with a state machine** (`quest_core.c`, function `play()`): saves RAM and needs no buffer handling.
 
    ```
    state 0: type = byte;    if type == 0x00: out of step -> reconnect
@@ -139,7 +140,7 @@ After `START` only frames come:
 | 0x01 | `TICK` | `[counter]` | End of the tick: redraw **now**. The counter goes up by 1 (0 follows 255). If it jumps further, the client has fallen behind; the Atari then shows `BEHIND n` and carries on. |
 | 0xFF | `TEXT` | – | text lines again from now on (end of the game). Not used in the prototype yet. |
 
-Texts in `STATUS` and `MSG` are printable upper-case ASCII; the German texts (`--lang de`) write umlauts as `AE`, `OE`, `UE` (`ZURUECK`). The C64 has to convert them to PETSCII or screen codes, the Atari to its internal codes (`internal()` in `quest.c`).
+Texts in `STATUS` and `MSG` are printable upper-case ASCII; the German texts (`--lang de`) write umlauts as `AE`, `OE`, `UE` (`ZURUECK`). The C64 has to convert them to screen codes (`scr()` in `clients/c64/platform.c`), the Atari to its internal codes (`internal()` in `clients/atari/platform.c`).
 
 **Figure IDs and kinds:**
 
@@ -236,7 +237,7 @@ python3 tools/quest_bot.py --port 6549 --bots 2                         # oppone
 python3 tools/quest_bot.py --port 6549 --check --ticks 20               # checks the server's protocol
 ```
 
-Useful server options: `--size 20` (smallest map, everything close), `--seed N` (another map), `--tick 1000` (slower, to read along), `--silence 3 --hold 5` (test lost connections quickly), `--data <folder>` (a war barometer of its own, so the test doesn't touch the real one), `--lang de` (German texts, to check your client copes with other texts).
+Useful server options: `--log-input` (logs every line a client sends: the quickest way to see that your keys and joystick arrive), `--size 20` (smallest map, everything close), `--seed N` (another map), `--tick 1000` (slower, to read along), `--silence 3 --hold 5` (test lost connections quickly), `--data <folder>` (a war barometer of its own, so the test doesn't touch the real one), `--lang de` (German texts, to check your client copes with other texts).
 
 What a new client should handle before it joins a game:
 
@@ -249,20 +250,20 @@ What a new client should handle before it joins a game:
 - [ ] stop and restart the server: the client reconnects by itself
 - [ ] `ERR FULL`: start a fifth client; it shows the message and does not retry forever
 
-## Where things are in `quest.c`
+## Where things are in the C clients
 
-| Step | Function | Platform part |
+| Step | In `quest_core.c` | From `platform.c` |
 |---|---|---|
-| connect, handshake, map | `session()`, `get_line()`, `get_byte()`, `number()` | only `network_open` and the device string `N:TCP://host:port/` |
-| fetch bytes | `fill()` | `network_status`, `network_read_nb`, the clock `jiffies()` |
-| send | `send_line()` | `network_write` |
-| read frames, input | `play()` | joystick `stick()`, keyboard via `OS.ch` |
-| draw | `draw()`, `tile_glyphs()` | screen memory, font `setup_font()`, `internal()` |
-| status and messages | `status_field()`, `message()`, `show_status()` | screen memory |
-| reconnect | `main()` | wait loop with `jiffies()` |
+| connect, handshake, map | `session()`, `get_line()`, `get_byte()`, `number()` | `plat_print()` for the connect screen |
+| fetch bytes | `fill()` (fujinet-lib calls) | `plat_clock()` for the silence check |
+| send | `send_line()` (PETSCII to ASCII on the C64) | – |
+| read frames, input | `play()` | `plat_key()`, `plat_stick()`, `plat_fire()` |
+| draw | `draw()`: the viewport, figures over tiles, only changed cells | `plat_cell()` draws one map cell |
+| status and messages | `status_field()`, `message()` | `plat_text()`, `plat_divider()` |
+| reconnect | `main()` | `plat_clock()` for the 2 s wait |
 
 ## What is coming
 
-The protocol is a draft. Settled are the handshake, the map format, the frame layout and the frames above. With the next rules come new frame types (0x14–0x7F: pacts, radio messages) and new commands from the client. A client that skips unknown frames keeps working with newer servers; it just can't do the new things. Changes are in [`protocol.md`](protocol.md) and in the git history.
+The protocol is a draft. Settled are the handshake, the map format, the frame layout and the frames above. Pacts and radio messages needed no new frames (decision 20); later rules may bring new frame types (0x14–0x7F) and new commands from the client. A client that skips unknown frames keeps working with newer servers; it just can't do the new things. Changes are in [`protocol.md`](protocol.md) and in the git history.
 
 If you build a client: please put it in its own folder under `clients/<platform>/`, with a README like [`clients/atari/README.md`](../clients/atari/README.md).

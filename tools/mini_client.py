@@ -2,7 +2,7 @@
 """Quest of the Four - reference client for a terminal, in plain Python (no packages needed).
 
 Shows the whole of Quest Protocol 1 without any machine specific code, as a template for clients
-on other computers. It does what the Atari client (clients/atari/quest.c) does, in the same
+on other computers. It does what the C clients' shared core (clients/common/quest_core.c) does, in the same
 order and with the same names, and draws the same 40x24 screen with the ASCII substitutes from
 docs/protocol.md. The step by step walk through is docs/client-guide.md.
 
@@ -149,7 +149,7 @@ class Client:
 
     def frames(self):
         """Yields every complete frame [type][len][payload] in the buffer and keeps the rest.
-        (The Atari client takes one byte at a time with a small state machine instead; both
+        (The C clients take one byte at a time with a small state machine instead; both
         work. What matters: never assume a recv() holds exactly one frame.)"""
         while len(self.buf) >= 2:
             ftype, flen = self.buf[0], self.buf[1]

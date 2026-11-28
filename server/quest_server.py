@@ -140,6 +140,7 @@ class Server:
     def __init__(self, game, view, port, silence=SILENCE, hold=HOLD):
         self.game, self.view, self.port = game, view, port
         self.silence, self.hold = silence, hold
+        self.log_input = False
 
     def log(self, text):
         self.game.note(text)
@@ -177,6 +178,8 @@ class Server:
                 if not line or p.writer is not writer:  # closed, or taken over by a reconnect
                     break
                 cmd = line.decode("ascii", "replace").strip().upper().split()
+                if self.log_input:                      # for testing a client: what it sends
+                    self.log("P%d> %s" % (p.slot, " ".join(cmd)))
                 p.lines_this_tick += 1
                 if p.lines_this_tick > 20:              # plausibility: a client sends a few per tick
                     self.log("flood P%d, disconnected" % p.slot)
@@ -242,6 +245,7 @@ async def main():
     ap.add_argument("--hold", type=int, default=HOLD, help="seconds a gone player is held")
     ap.add_argument("--web", type=int, default=8541, help="browser screens /map and /chronicle (0 = off)")
     ap.add_argument("--web-host", default="127.0.0.1", help="address for the browser screens")
+    ap.add_argument("--log-input", action="store_true", help="log every line the clients send (to test a client)")
     a = ap.parse_args()
     size = max(20, min(64, a.size))
     view = not a.no_view and sys.stdout.isatty()
@@ -255,6 +259,7 @@ async def main():
     game.tiles = tilesfile.parse(os.path.join(ROOT, "themes", a.theme, "tiles.txt"))
     game.echo = not view
     srv = Server(game, view, a.port, a.silence, a.hold)
+    srv.log_input = a.log_input
     server = await asyncio.start_server(srv.handle, "0.0.0.0", a.port)
     if a.web:
         await asyncio.start_server(lambda r, w: web_handle(game, a.port, r, w), a.web_host, a.web)

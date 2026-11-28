@@ -2,11 +2,17 @@
 
 A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe; QL, PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
-Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), Atari client, Python bots, two browser screens. Clients for the C64, Apple II and CPC are still to be written ([docs/client-guide.md](docs/client-guide.md)).
+Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators, not yet on real hardware), Python bots, two browser screens.
 
-| Atari XL (atari800 + FujiNet-PC) | The cloth map `/map` in the browser |
+| Atari XL/XE + FujiNet | C64 + FujiNet |
 |---|---|
-| ![Atari XL](docs/screenshots/atari-rules.png) | ![Cloth map](docs/screenshots/map-cloth.png) |
+| ![Atari XL](docs/screenshots/atari.png) | ![C64](docs/screenshots/c64.png) |
+| **Apple IIe + FujiNet** | **Schneider/Amstrad CPC + M4** |
+| ![Apple IIe](docs/screenshots/apple2.png) | ![CPC](docs/screenshots/cpc.png) |
+
+All four in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError) against the same server. And the cloth map `/map` in the browser:
+
+![Cloth map](docs/screenshots/map-cloth.png)
 
 ## What it is about
 
@@ -23,12 +29,14 @@ python3 tools/quest_bot.py --bots 3            # terminal 2: three bots as oppon
 cd clients/atari && make run                   # terminal 3: the Atari in atari800, joystick = cursor keys + Space
 ```
 
+The other clients the same way: `make -C clients/c64 run` (VICE), `make -C clients/cpc run` (CPCSyntaxError, then `RUN"QUEST"`), and for the Apple IIe `make -C clients/apple2` builds `quest.po` for the FujiNet Go emulator. Each needs its kit set up once.
+
 In the browser:
 
 - http://127.0.0.1:8541/map: the cloth map with the war barometer, the champions and the moons
 - http://127.0.0.1:8541/chronicle: the chronicle, shows each event as a pixel scene, with sound (click once)
 
-In a LAN with several computers: start the server with `--web-host 0.0.0.0` and build the Atari client with `make SERVER=<server IP>`. On a real Atari with FujiNet: copy `quest.xex` to the SD card and boot it.
+In a LAN with several computers: start the server with `--web-host 0.0.0.0` (for the browser screens) and build the clients with `make SERVER=<server IP>` (the default is 192.168.17.158, this machine). On a real Atari with FujiNet: copy `quest.xex` to the SD card and boot it.
 
 Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one step per press). Walking into an enemy attacks it, walking over the core picks it up. Pacts: `P` + `1`–`4`, `Y`/`N`, `X` to break, `1`–`4` radio messages; on the joystick fire + direction (the houses sit N/S/W/E), fire alone = yes, fire held 3 s = break. **Q** quits.
 
@@ -37,7 +45,7 @@ Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one st
 - `server/quest_server.py`: the server, Python standard library only. TCP 6540, 600 ms tick, 64×64 map (`--size 33` for the fair arena). Shows the whole map in the terminal (`--no-view` for log lines), and `/map` and `/chronicle` in the browser (port 8541, `--web 0` turns them off). The war barometer is kept in `server/data/`. WebSocket (8540) is still missing.
 - `server/game.py`: rules v2, all numbers in `RULES` and `GUARDIANS`.
 - `themes/aetheria/`: the theme pack: `theme.json` (all texts), `tiles.txt` (the graphics as readable pixel grids, for the Atari and the browser).
-- `clients/atari/`: the Atari XL client, built with the Atari kit. See [clients/atari/README.md](clients/atari/README.md).
+- `clients/`: the retro clients in C. `common/` is the shared core (protocol and game flow, [README](clients/common/README.md)); [`atari/`](clients/atari/README.md), [`c64/`](clients/c64/README.md), [`apple2/`](clients/apple2/README.md) and [`cpc/`](clients/cpc/README.md) each add their `platform.c` (screen, font, joystick, keyboard) and are built with their kit (`make`, `make run`, `make shot`). The default server is 192.168.17.158:6540; `make SERVER=... PORT=...` builds for another.
 - `tools/quest_bot.py`: bots in Python that play like a retro client. `--bots 3` three opponents, `--check --ticks 20` checks the protocol, `--test-disconnect` the handling of lost connections (start the server with `--silence 3 --hold 5` for it), `--flaky 45` makes one bot lose its connection every 45 s.
 - `tools/tiles2atari.py`: turns `tiles.txt` into the Atari font.
 - `tools/mini_client.py`: reference client for a terminal, Python standard library only. Shows the whole protocol without hardware details, as a template for your own client.

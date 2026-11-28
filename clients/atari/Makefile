@@ -2,9 +2,9 @@
 # (devkits/development-kit-atari-xl-and-fujinet once its setup script has run there, otherwise a
 # checkout of the kit next to this repo).
 #
-#   make                              quest.xex for the server 127.0.0.1:6540 (the emulator on this machine)
+#   make                              quest.xex for the server 192.168.17.158:6540 (this machine; the emulators reach it too)
 #   make THEME=aetheria               font from themes/<THEME>/tiles.txt (the default)
-#   make SERVER=192.168.17.138        for a real Atari: the server's LAN address
+#   make SERVER=127.0.0.1             only this machine; for a real Atari: the server's LAN address
 #   make run                          the kit's FujiNet-PC boots quest.xex, atari800 (joystick = cursor keys + Space)
 #   make shot KEYS='wait 500; joy right 50'   headless run in the kit, last frame -> build/shot.png
 #   make run NETSIO_PORT=9996 WEB_PORT=8002   other ports (default 9997/8000, as in the kit)
@@ -26,14 +26,16 @@ FRAMES  ?= 900
 KEYS    ?=
 export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 
-SERVER  ?= 127.0.0.1
+SERVER  ?= 192.168.17.158
 PORT    ?= 6540
 NAME    ?= ATARIXL
 THEME   ?= aetheria
 TILES   := ../../themes/$(THEME)/tiles.txt
 
 # -t atari, not atarixl: fujinet-lib calls the OS SIO vector, which the atarixl runtime switches out
-CFLAGS  := -t atari -O -I $(FNLIB) -I build \
+SRC     := ../common/quest_core.c platform.c
+
+CFLAGS  := -t atari -O -I $(FNLIB) -I build -I . -I ../common \
            -DSERVER_HOST='"$(SERVER)"' -DSERVER_PORT='"$(PORT)"' -DPLAYER_NAME='"$(NAME)"'
 
 .PHONY: all run shot config clean
@@ -46,8 +48,8 @@ ifneq ($(shell cat build/server.txt 2>/dev/null),$(SERVER_ID))
 $(shell mkdir -p build && echo "$(SERVER_ID)" > build/server.txt && rm -f quest.xex)
 endif
 
-quest.xex: quest.c build/server.txt build/tiles.h
-	$(CL65) $(CFLAGS) -m build/quest.map -o $@ quest.c $(FNLIBA)
+quest.xex: $(SRC) platform.h ../common/quest_platform.h build/server.txt build/tiles.h
+	$(CL65) $(CFLAGS) -m build/quest.map -o $@ $(SRC) $(FNLIBA)
 
 # the font comes from the theme's tiles.txt (THEME=roma for another theme)
 build/tiles.h: $(TILES) ../../tools/tiles2atari.py ../../server/tiles.py

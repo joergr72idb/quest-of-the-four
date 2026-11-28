@@ -85,7 +85,7 @@ Server -> client:
 | The client sends `BYE` | the figure is removed at once, no hold | `SPIELER n (NAME) IST GEGANGEN` |
 | Token unknown or expired | like a new player | `NAME IST SPIELER n (HAUS ...)` |
 
-After a lost connection the client reconnects by itself (the Atari client: every 2 s, up to 30 times, so about as long as the server holds the figure). The times can be set on the server (`--silence`, `--hold`); the values here are the defaults.
+After a lost connection the client reconnects by itself (the C clients: every 2 s, up to 30 times, so about as long as the server holds the figure). The times can be set on the server (`--silence`, `--hold`); the values here are the defaults.
 
 ## Binary frames
 
@@ -128,7 +128,7 @@ Every frame has a two-byte header, followed by the payload:
 
 ## In the prototype (provisional)
 
-The prototype (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) already needs a few messages that are not decided yet. They apply only until the rules are settled:
+The prototype (`server/quest_server.py`, `clients/`, `tools/quest_bot.py`) already needs a few messages that are not decided yet. They apply only until the rules are settled:
 
 | Message | Direction | Content |
 |---|---|---|
