@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quest of the Four - Karte</title>
+<title>Quest of the Four - Map</title>
 <style>
   :root {
     --linen: #e9dcc0; --linen-dark: #d8c7a3; --ink: #3b2a1a; --ink-soft: #6b5233;
@@ -65,14 +65,14 @@
   #banner.on { opacity: 1; }
   #offline { color: #a33; }
 </style></head><body>
-<header><h1 id="title">Quest of the Four</h1><div class="sub" id="sub">die Stoffkarte</div></header>
+<header><h1 id="title">Quest of the Four</h1><div class="sub" id="sub">the cloth map</div></header>
 <main>
   <div class="cloth"><canvas id="map" width="1024" height="1024"></canvas></div>
   <aside>
-    <section><h2>Kriegs-Barometer</h2><div id="baro"></div></section>
-    <section><h2>Die Champions</h2><div id="cards"></div></section>
-    <section><h2>Die Monde</h2><div class="moons" id="moons"></div></section>
-    <section><h2>Chronik</h2><div id="log"></div></section>
+    <section><h2>War barometer</h2><div id="baro"></div></section>
+    <section><h2>The champions</h2><div id="cards"></div></section>
+    <section><h2>The moons</h2><div class="moons" id="moons"></div></section>
+    <section><h2>Chronicle</h2><div id="log"></div></section>
   </aside>
 </main>
 <div id="banner"></div>
@@ -144,7 +144,7 @@ function drawPanels(st) {
     const div = document.createElement("div");
     if (!p) {
       div.className = "card empty";
-      div.textContent = "Haus " + Q.house(s) + ": freier Platz";
+      div.textContent = "House " + Q.house(s) + ": free seat";
       cards.appendChild(div);
       continue;
     }
@@ -154,8 +154,8 @@ function drawPanels(st) {
     const pg = pic.getContext("2d");
     pg.fillStyle = "#fff8e8"; pg.fillRect(0, 0, 40, 40);
     Q.draw(pg, Q.sprite(st.core.carrier === s ? "hero_core" : "hero", s), 4, 4, 32, 32);
-    const tags = [p.dead ? "gefallen" : "", p.rune ? p.rune : "", st.core.carrier === s ? "trägt den Kern" : "",
-                  p.away !== null ? "weg " + p.away + " s" : ""].filter(Boolean)
+    const tags = [p.dead ? "fallen" : "", p.rune ? p.rune : "", st.core.carrier === s ? "carries the core" : "",
+                  p.away !== null ? "away " + p.away + " s" : ""].filter(Boolean)
                  .map(t => `<span class="tag">${esc(t)}</span>`).join("");
     div.appendChild(pic);
     const who = document.createElement("div");
@@ -182,10 +182,10 @@ function drawPanels(st) {
     m.insertAdjacentHTML("beforeend", `<span>${name}: <b>${esc(phase)}</b></span>`);
     document.getElementById("moons").appendChild(m);
   }
-  if (st.eclipse) document.getElementById("moons").insertAdjacentHTML("beforeend", "<b>Finsternis!</b>");
+  if (st.eclipse) document.getElementById("moons").insertAdjacentHTML("beforeend", "<b>Eclipse!</b>");
 
   document.getElementById("sub").textContent =
-    `Runde ${st.round}` + (st.round_end ? " · die Runde endet" : "") + ` · ${W}×${H} Felder`;
+    `Round ${st.round}` + (st.round_end ? " · the round ends" : "") + ` · ${W}×${H} cells`;
 }
 
 async function events() {
@@ -223,7 +223,7 @@ async function loop() {
     drawMap(st); drawPanels(st); await events();
   } catch (e) {
     offline = true;
-    document.getElementById("sub").innerHTML = '<span id="offline">Server nicht erreichbar</span>';
+    document.getElementById("sub").innerHTML = '<span id="offline">server not reachable</span>';
   }
   setTimeout(loop, 250);
 }

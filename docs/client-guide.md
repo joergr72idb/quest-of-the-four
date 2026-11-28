@@ -1,258 +1,259 @@
-# Einen eigenen Client schreiben
+# Writing your own client
 
-Stand: 2026-11-28, Quest Protocol 1 (Entwurf). Diese Anleitung erklärt Schritt für Schritt, was ein Client tun muss, mit einem echten Mitschnitt einer Sitzung. Verbindlich ist [`protocol.md`](protocol.md); wo diese Anleitung etwas anderes sagt, gilt das Protokoll. Die Regeln des Spiels muss ein Client **nicht** kennen: Der Server entscheidet alles und schickt fertige Texte.
+As of 2026-11-28, Quest Protocol 1 (draft). This guide explains step by step what a client has to do, with a real recording of a session. [`protocol.md`](protocol.md) is binding; where this guide says something else, the protocol wins. A client does **not** need to know the rules of the game: the server decides everything and sends finished texts.
 
-Zwei Clients zum Nachlesen, beide mit denselben Namen und in derselben Reihenfolge aufgebaut:
+Two clients to read along with, both built with the same names and in the same order:
 
-| Datei | Was | Zum Nachlesen für |
+| File | What | Read it for |
 |---|---|---|
-| [`clients/atari/quest.c`](../clients/atari/quest.c) | Atari XL/XE mit FujiNet, C (cc65 + fujinet-lib), etwa 700 Zeilen mit Kommentaren | einen Client in C auf einem 8-Bit-Rechner. Jeder Teil ist mit `[PROTOCOL]` (überall gleich, übernehmen) oder `[ATARI]` (ersetzen) markiert |
-| [`tools/mini_client.py`](../tools/mini_client.py) | Terminal-Client in Python, etwa 350 Zeilen, nur Standardbibliothek | das Protokoll ohne Hardware-Details, und zum Ausprobieren |
+| [`clients/atari/quest.c`](../clients/atari/quest.c) | Atari XL/XE with FujiNet, C (cc65 + fujinet-lib), about 700 lines with comments | a client in C on an 8-bit machine. Each part is tagged `[PROTOCOL]` (the same everywhere: take it over) or `[ATARI]` (replace it) |
+| [`tools/mini_client.py`](../tools/mini_client.py) | terminal client in Python, about 350 lines, standard library only | the protocol without hardware details, and for trying things out |
 
-## Was ein Client braucht
+## What a client needs
 
-- Eine **TCP-Verbindung**: FujiNet (Atari, C64, Apple II), M4 (CPC) oder eine Brücke Seriell zu TCP (QL, PDP-11, CP/M).
-- Etwa **4,5 KB RAM** für den Spielzustand: die Karte (höchstens 64×64 = 4096 Byte), 256 Byte für einen Frame, ein paar Byte für Figuren und Token.
-- Einen Textschirm mit **40×24** Zeichen (andere Größen gehen, dann ändert sich nur die Aufteilung).
-- Eine Uhr mit etwa 1/50 s Auflösung für `PING` und die Erkennung von Abbrüchen.
+- A **TCP connection**: FujiNet (Atari, C64, Apple II), M4 (CPC) or a serial-to-TCP bridge (QL, PDP-11, CP/M).
+- About **4.5 KB of RAM** for the game state: the map (at most 64×64 = 4096 bytes), 256 bytes for one frame, a few bytes for figures and the token.
+- A text screen with **40×24** characters (other sizes work; only the layout changes).
+- A clock with a resolution of about 1/50 s for `PING` and for noticing a lost connection.
 
-### Netzwerk-Code: auf vier Plattformen derselbe
+### Network code: the same on four platforms
 
-`quest.c` benutzt nur sechs Netzwerk-Funktionen: `network_init`, `network_open`, `network_status`, `network_read_nb`, `network_write`, `network_close`. Es gibt sie mit denselben Namen und Parametern
+`quest.c` uses only six network functions: `network_init`, `network_open`, `network_status`, `network_read_nb`, `network_write`, `network_close`. They exist with the same names and parameters
 
-- auf Atari, C64 und Apple II in fujinet-lib (in den Devkits, siehe [README](../README.md#toolchains-für-die-clients)),
-- auf dem CPC mit M4 in [`lib/fujinet-network-cpc/`](../lib/fujinet-network-cpc/include/fujinet-network.h).
+- on the Atari, C64 and Apple II in fujinet-lib (in the devkits, see the [README](../README.md#toolchains-for-the-clients)),
+- on the CPC with M4 in [`lib/fujinet-network-cpc/`](../lib/fujinet-network-cpc/include/fujinet-network.h).
 
-Die Teile „receiving“ und „the match“ von `quest.c` lassen sich deshalb fast unverändert übernehmen. Neu zu schreiben sind Bildschirm, Zeichensatz, Joystick und Tastatur.
+So the "receiving" and "the match" parts of `quest.c` can be taken over almost unchanged. What has to be written anew: screen, font, joystick and keyboard.
 
-## Der Ablauf in sieben Schritten
-
-```
- 1  TCP-Verbindung zu <server>:6540
- 2  senden:     HELLO <PLATTFORM> <NAME> <VARIANTE>\r\n
- 3  empfangen:  MAP <w> <h> <bytes>\r\n   danach <bytes> Byte Karte
- 4  empfangen:  START <tick-ms> <spieler> <token>\r\n
- 5  ab hier binär: Frames [typ][länge][nutzdaten] lesen, bei TICK neu zeichnen
- 6  dazwischen senden: MOVE / STEP bei Eingabe, PING nach 5 s Ruhe
- 7  bei Abbruch: neu verbinden, im HELLO den Token mitschicken
-```
-
-## Ein echter Mitschnitt
-
-So sieht eine Sitzung aus, mitgeschnitten am 2026-11-28 gegen den Server-Prototyp mit einer 20×20-Karte (`--size 20`). Der Client hat sich als `HELLO PYTHON DEMO TEST` gemeldet.
+## The flow in seven steps
 
 ```
-Server -> Client, Text:
+ 1  TCP connection to <server>:6540
+ 2  send:      HELLO <PLATFORM> <NAME> <VARIANT>\r\n
+ 3  receive:   MAP <w> <h> <bytes>\r\n   followed by <bytes> bytes of map
+ 4  receive:   START <tick-ms> <player> <token>\r\n
+ 5  binary from here on: read frames [type][length][payload], redraw on TICK
+ 6  in between, send: MOVE / STEP on input, PING after 5 s of quiet
+ 7  on a lost connection: reconnect, with the token in HELLO
+```
+
+## A real recording
+
+This is what a session looks like, recorded on 2026-11-28 against the server prototype with a 20×20 map (`--size 20`). The client logged in as `HELLO PYTHON DEMO TEST`.
+
+```
+Server -> client, text:
 4D 41 50 20 32 30 20 32 30 20 34 30 30 0D 0A      "MAP 20 20 400" CR LF
-04 04 04 04 04 04 04 04 04 04 04 04 04 04 04 ...   400 Byte Karte: erste Zeile = 20x Gebirge (0x04)
-53 54 41 52 54 20 32 35 30 20 31 20 43 43 ...      "START 250 1 CCC318CC" CR LF
-                                                   Tick 250 ms, wir sind Spieler 1, Token CCC318CC
-Server -> Client, ab hier binär:
+04 04 04 04 04 04 04 04 04 04 04 04 04 04 04 ...   400 bytes of map: first row = 20x mountain (0x04)
+53 54 41 52 54 20 32 35 30 20 31 20 41 38 ...      "START 250 1 A8E46FD5" CR LF
+                                                   tick 250 ms, we are player 1, token A8E46FD5
+Server -> client, binary from here on:
 10 14  08 04 0A 0A  01 01 0A 05  05 02 0E 0E  06 05 07 02  07 06 09 08
-       FIGURES, 20 Byte = 5 Figuren [id][art][x][y]:
-       id 8 Kern (4) bei (10,10)   id 1 Spieler (1) bei (10,5) = wir
-       id 5 Ork (2) bei (14,14)    id 6 Skelett (5) bei (7,2)   id 7 Drache (6) bei (9,8)
-11 0C  00 48 45 4C 44 3A 20 41 54 41 52 49     STATUS Feld 0: "HELD: ATARI"
-11 0A  01 48 50 3A 20 32 30 2F 32 30           STATUS Feld 1: "HP: 20/20"
-11 08  02 52 55 4E 45 3A 20 2D                 STATUS Feld 2: "RUNE: -"
-11 0C  03 4B 45 52 4E 3A 20 53 20 28 35 29     STATUS Feld 3: "KERN: S (5)"
-   ... Felder 4-7 ...
-12 1F  44 45 4D 4F 20 49 53 54 20 ...          MSG: "DEMO IST SPIELER 1 (HAUS ATARI)"
-01 01  04                                      TICK 4: jetzt zeichnen
-10 14  ...                                     FIGURES des nächsten Ticks
+       FIGURES, 20 bytes = 5 figures [id][kind][x][y]:
+       id 8 core (4) at (10,10)    id 1 player (1) at (10,5) = us
+       id 5 orc (2) at (14,14)     id 6 skeleton (5) at (7,2)   id 7 dragon (6) at (9,8)
+11 0C  00 48 45 52 4F 3A 20 41 54 41 52 49     STATUS field 0: "HERO: ATARI"
+11 0A  01 48 50 3A 20 32 30 2F 32 30           STATUS field 1: "HP: 20/20"
+11 08  02 52 55 4E 45 3A 20 2D                 STATUS field 2: "RUNE: -"
+11 0C  03 43 4F 52 45 3A 20 53 20 28 35 29     STATUS field 3: "CORE: S (5)"
+   ... fields 4-7 ...
+12 1E  44 45 4D 4F 20 49 53 20 50 4C ...       MSG: "DEMO IS PLAYER 1 (HOUSE ATARI)"
+01 01  04                                      TICK 4: draw now
+10 14  ...                                     FIGURES of the next tick
 01 01  05                                      TICK 5
-                                               (der Client sendet "MOVE D" CR LF)
-10 14  08 04 0A 0A  01 01 0A 06  ...           wir stehen jetzt bei (10,6)
-11 0C  03 4B 45 52 4E 3A 20 53 20 28 34 29     STATUS Feld 3: "KERN: S (4)", nur was sich ändert
-11 09  07 58 20 31 30 20 59 20 36              STATUS Feld 7: "X 10 Y 6"
+                                               (the client sends "MOVE D" CR LF)
+   ...
+10 14  08 04 0A 0A  01 01 0A 06  ...           we now stand at (10,6)
+11 0C  03 43 4F 52 45 3A 20 53 20 28 34 29     STATUS field 3: "CORE: S (4)", only what changes
+11 09  07 58 20 31 30 20 59 20 36              STATUS field 7: "X 10 Y 6"
 01 01  08                                      TICK 8
 ```
 
-Selbst ansehen kann man das mit `nc` (oder `telnet`), solange der Server läuft:
+You can look at it yourself with `nc` (or `telnet`) while the server is running:
 
 ```sh
-printf 'HELLO TEST ICH TEST\r\n' | timeout 2 nc 127.0.0.1 6540 | xxd | head -40
+printf 'HELLO TEST ME TEST\r\n' | timeout 2 nc 127.0.0.1 6540 | xxd | head -40
 ```
 
-## Schritt 1–4: der Handshake
+## Steps 1–4: the handshake
 
-Bis `START` ist alles Text, Zeilen enden mit CR LF. Ein Client sollte LF als Zeilenende nehmen und CR wegwerfen, dann geht beides.
+Up to `START` everything is text; lines end with CR LF. A client should take LF as the end of a line and drop CR, then both work.
 
-**`HELLO <PLATTFORM> <NAME> <VARIANTE> [<PIN>|- [<TOKEN>]]`**
+**`HELLO <PLATFORM> <NAME> <VARIANT> [<PIN>|- [<TOKEN>]]`**
 
-| Feld | Beispiel | Bedeutung |
+| Field | Example | Meaning |
 |---|---|---|
-| PLATTFORM | `ATARI`, `C64`, `CPC`, `APPLE2` | wofür der Client gebaut ist (erscheint im Log und bei den anderen) |
-| NAME | `ATARIXL` | Spielername, ein Wort, Großbuchstaben |
-| VARIANTE | `ATARI` | frei, z. B. die Hardware-Variante |
-| PIN | `-` | in v1 unbenutzt; steht ein Token dahinter, muss hier `-` stehen |
-| TOKEN | `CCC318CC` | nur beim Wiederverbinden: der Token aus dem letzten `START` |
+| PLATFORM | `ATARI`, `C64`, `CPC`, `APPLE2` | what the client is built for (shows in the log and to the others) |
+| NAME | `ATARIXL` | player name, one word, upper case |
+| VARIANT | `ATARI` | free, e.g. the hardware variant |
+| PIN | `-` | unused in v1; if a token follows, it must be `-` |
+| TOKEN | `A8E46FD5` | only when reconnecting: the token from the last `START` |
 
-**Mögliche Antworten:**
+**Possible answers:**
 
-| Zeile | Was tun |
+| Line | What to do |
 |---|---|
-| `MAP <w> <h> <bytes>` | `w` und `h` sind 1–64, `bytes` = `w × h`, sonst abbrechen. Direkt nach dem LF kommen genau `bytes` Byte Karte. Byte `y × w + x` ist die Zelle (x, y). Die Karte ganz im RAM halten. |
-| `START <tick-ms> <spieler> <token>` | kommt nach der Karte. Spielernummer 1–4 und den Token merken. Ab dem nächsten Byte kommen Frames. `tick-ms` ist nur zur Information: Der Client richtet sich nach den `TICK`-Frames, nicht nach einer eigenen Uhr. |
-| `ERR FULL` | vier Spieler sind schon da. Der Server schließt die Verbindung. Nicht von selbst neu versuchen. |
-| `ERR EXPECTED HELLO` | die erste Zeile war kein gültiges `HELLO`. |
+| `MAP <w> <h> <bytes>` | `w` and `h` are 1–64, `bytes` = `w × h`, otherwise abort. Exactly `bytes` bytes of map follow directly after the LF. Byte `y × w + x` is the cell (x, y). Keep the whole map in RAM. |
+| `START <tick-ms> <player> <token>` | comes after the map. Remember the player number 1–4 and the token. Frames start with the next byte. `tick-ms` is for information only: the client follows the `TICK` frames, not a clock of its own. |
+| `ERR FULL` | four players are already there. The server closes the connection. Don't retry by yourself. |
+| `ERR EXPECTED HELLO` | the first line was not a valid `HELLO`. |
 
-Die Karte kann je nach Verbindung in vielen kleinen Stücken ankommen; bei 9600 Baud dauern 4 KB etwa 4 s. Eine Fortschrittsanzeige (der Atari zeigt alle 512 Byte einen Punkt) hilft beim Warten.
+Depending on the connection, the map can arrive in many small pieces; at 9600 baud 4 KB take about 4 s. A progress indicator helps while waiting (the Atari shows a dot every 512 bytes).
 
-## Schritt 5: Frames lesen
+## Step 5: reading frames
 
-Nach `START` kommen nur noch Frames:
+After `START` only frames come:
 
 ```
-[typ: 1 Byte][länge: 1 Byte][nutzdaten: länge Byte]
+[type: 1 byte][length: 1 byte][payload: length bytes]
 ```
 
-**Wichtigste Regel: TCP kennt keine Frame-Grenzen.** Ein Lesezugriff kann einen halben Frame liefern, drei Frames oder das Ende des einen und den Anfang des nächsten. Ein Client darf deshalb nie annehmen, dass ein Lesezugriff genau einen Frame enthält. Zwei Wege, die beide funktionieren:
+**The most important rule: TCP knows no frame boundaries.** One read can return half a frame, three frames, or the end of one and the start of the next. So a client must never assume that a read holds exactly one frame. Two ways that both work:
 
-1. **Byte für Byte mit einem Zustandsautomaten** (`quest.c`, Funktion `play()`): spart RAM und kommt ohne Pufferverwaltung aus.
+1. **Byte by byte with a state machine** (`quest.c`, function `play()`): saves RAM and needs no buffer handling.
 
    ```
-   zustand 0: typ = byte;   wenn typ == 0x00: aus dem Tritt -> neu verbinden
-              zustand = 1
-   zustand 1: länge = byte; pos = 0
-              zustand = (länge == 0) ? fertig : 2
-   zustand 2: nutzdaten[pos++] = byte
-              wenn pos == länge: fertig
-   fertig:    Frame verarbeiten, zustand = 0
+   state 0: type = byte;    if type == 0x00: out of step -> reconnect
+            state = 1
+   state 1: length = byte;  pos = 0
+            state = (length == 0) ? done : 2
+   state 2: payload[pos++] = byte
+            if pos == length: done
+   done:    handle the frame, state = 0
    ```
 
-2. **Puffer sammeln, ganze Frames herausnehmen** (`mini_client.py`, Methode `frames()`): Erst wenn mindestens `2 + länge` Byte im Puffer sind, ist ein Frame da; der Rest bleibt für das nächste Mal liegen.
+2. **Collect a buffer, take out whole frames** (`mini_client.py`, method `frames()`): a frame is there only once the buffer holds at least `2 + length` bytes; the rest stays for next time.
 
-**Unbekannte Typen** werden einfach anhand ihrer Länge übersprungen. So machen neue Frame-Typen (Bündnisse, Funksprüche, ...) alte Clients nicht kaputt. Das ist Pflicht, nicht Kür.
+**Unknown types** are simply skipped by their length. That way new frame types (pacts, radio messages, ...) don't break old clients. This is a must, not a nice-to-have.
 
-**Typ 0x00** sendet der Server nie. Liest ein Client 0x00 als Typ, hat er sich verzählt und findet nicht mehr in den Strom zurück (es gibt kein Sync-Byte). Dann: Verbindung trennen und mit dem Token neu verbinden.
+**Type 0x00** is never sent by the server. A client that reads 0x00 as a type has lost count and can't find its way back into the stream (there is no sync byte). Then: drop the connection and reconnect with the token.
 
-### Die Frames im Einzelnen
+### The frames one by one
 
-| Typ | Name | Nutzdaten | Was der Client tut |
+| Type | Name | Payload | What the client does |
 |---|---|---|---|
-| 0x10 | `FIGURES` | `[id][art][x][y]` × n | Die Figurenliste **ersetzen**, nicht ergänzen. Sie ist jeden Tick vollständig und enthält nur, was im eigenen Ausschnitt sichtbar ist. Was fehlt, ist nicht zu sehen. |
-| 0x11 | `STATUS` | `[feld 0–7][text, höchstens 18 Zeichen]` | Den Text an seinen Platz schreiben: Feld n in Zeile 17 + n/2, Spalte 0 (gerade n) oder 20 (ungerade n). Kommt nur bei Änderung, alles andere bleibt stehen. Vorher die 20 Spalten des Felds löschen. |
-| 0x12 | `MSG` | Text, höchstens 40 Zeichen | Die Meldungszeilen 22–23 eine Zeile hochschieben, den Text in Zeile 23 schreiben. |
-| 0x13 | `TILES` | `[x][y][tile]` × n | Die Zellen in der eigenen Kartenkopie ändern (die Mondtore wandern). Kommt an alle, auch wenn die Zelle nicht im Ausschnitt liegt. |
-| 0x01 | `TICK` | `[zähler]` | Ende des Ticks: **jetzt** neu zeichnen. Der Zähler steigt um 1 (nach 255 kommt 0). Springt er weiter, ist der Client zurückgefallen; der Atari zeigt dann `BEHIND n`, weiter geht es trotzdem. |
-| 0xFF | `TEXT` | – | Ab jetzt wieder Textzeilen (Spielende). Im Prototyp noch nicht benutzt. |
+| 0x10 | `FIGURES` | `[id][kind][x][y]` × n | **Replace** the figure list, don't add to it. It is complete every tick and holds only what is visible in your own viewport. What is missing is not visible. |
+| 0x11 | `STATUS` | `[field 0–7][text, at most 18 characters]` | Write the text in its place: field n in row 17 + n/2, column 0 (even n) or 20 (odd n). Only sent on change; everything else stays. Clear the field's 20 columns first. |
+| 0x12 | `MSG` | text, at most 40 characters | Scroll the message rows 22–23 up by one, write the text into row 23. |
+| 0x13 | `TILES` | `[x][y][tile]` × n | Change the cells in your copy of the map (the moon gates wander). Sent to everyone, even if the cell is not in your viewport. |
+| 0x01 | `TICK` | `[counter]` | End of the tick: redraw **now**. The counter goes up by 1 (0 follows 255). If it jumps further, the client has fallen behind; the Atari then shows `BEHIND n` and carries on. |
+| 0xFF | `TEXT` | – | text lines again from now on (end of the game). Not used in the prototype yet. |
 
-Texte in `STATUS` und `MSG` sind druckbares ASCII in Großbuchstaben, ohne Umlaute (`ZURUECK`). Der C64 muss sie nach PETSCII bzw. in Bildschirmcodes umsetzen, der Atari in seine internen Codes (`internal()` in `quest.c`).
+Texts in `STATUS` and `MSG` are printable upper-case ASCII; the German texts (`--lang de`) write umlauts as `AE`, `OE`, `UE` (`ZURUECK`). The C64 has to convert them to PETSCII or screen codes, the Atari to its internal codes (`internal()` in `quest.c`).
 
-**Figuren-IDs und -Arten:**
+**Figure IDs and kinds:**
 
-| ID | | Art | |
+| ID | | Kind | |
 |---|---|---|---|
-| 1–4 | die Spieler; ID = Spielernummer, die eigene Figur ist die mit ID = `spieler` aus `START` | 1 | Spieler |
-| ab 5 | Wächter | 2 | Ork |
-| die letzte | der Äther-Kern | 3 | Spieler abwesend (Verbindung weg) |
-| | | 4 | Äther-Kern |
-| | | 5 | Skelett |
-| | | 6 | Drache |
+| 1–4 | the players; ID = player number, your own figure is the one with ID = `player` from `START` | 1 | player |
+| from 5 | guardians | 2 | orc |
+| the last | the aether core | 3 | player away (connection lost) |
+| | | 4 | aether core |
+| | | 5 | skeleton |
+| | | 6 | dragon |
 
-Eine unbekannte Art zeichnet der Client mit einem Ersatzzeichen, er bricht nicht ab.
+The client draws an unknown kind with a substitute character; it does not abort.
 
-## Zeichnen
+## Drawing
 
-Nur bei `TICK` neu zeichnen, nie dazwischen: Erst dann sind Figuren, Status und Kartenänderungen eines Ticks vollständig.
+Redraw only on `TICK`, never in between: only then are the figures, status and map changes of a tick complete.
 
-**1. Wo bin ich?** Die eigene Figur in `FIGURES` suchen (ID = eigene Spielernummer). Fehlt sie, ist der Held gefallen und wartet auf den Respawn: Dann die letzte Position behalten.
+**1. Where am I?** Look for your own figure in `FIGURES` (ID = your player number). If it is missing, the hero has fallen and waits for the respawn: keep the last position.
 
-**2. Ausschnitt berechnen.** Der Ausschnitt ist 20×17 Zellen groß, der Spieler steht in Zelle 10, Zeile 8. Am Kartenrand bleibt der Ausschnitt stehen:
+**2. Compute the viewport.** The viewport is 20×17 cells; the player stands in cell 10, row 8. At the map edge the viewport stops:
 
 ```
-ox = px - 10, mindestens 0, höchstens w - 20   (bei w <= 20: ox = 0)
-oy = py - 8,  mindestens 0, höchstens h - 17   (bei h <= 17: oy = 0)
+ox = px - 10, at least 0, at most w - 20   (if w <= 20: ox = 0)
+oy = py - 8,  at least 0, at most h - 17   (if h <= 17: oy = 0)
 ```
 
-Diese Rechnung genau so übernehmen: Der Server rechnet denselben Ausschnitt, um zu entscheiden, welche Figuren er schickt. Rechnet ein Client anders, sieht er am Rand Figuren nicht, die eigentlich in seinem Bild sind.
+Use exactly this calculation: the server computes the same viewport to decide which figures to send. A client that computes it differently misses figures at the edge that are actually in its picture.
 
-**3. Karte zeichnen.** Jede Zelle ist zwei Zeichen breit, 20 Zellen füllen 40 Spalten. Welche Zeichen ein Tile bekommt, entscheidet der Client (Entscheidung 9). Für den Anfang reichen die ASCII-Ersatzzeichen aus [`protocol.md`](protocol.md#tiles), verdoppelt:
+**3. Draw the map.** Each cell is two characters wide; 20 cells fill 40 columns. The client decides which characters a tile gets (decision 9). To start with, the ASCII substitutes from [`protocol.md`](protocol.md#tiles), doubled, are enough:
 
 | ID | Tile | ASCII | | ID | Tile | ASCII |
 |---|---|---|---|---|---|---|
-| 0x00 | Gras | `..` | | 0x05 | Mondtor | `OO` |
-| 0x01 | Mauer | `##` | | 0x06 | Schrein | `++` |
-| 0x02 | Sumpf | `~~` | | 0x08–0x0B | Heimatboden Haus 1–4 | `::` |
-| 0x03 | Wald | `TT` | | sonst | unbekannt | `??` |
-| 0x04 | Gebirge | `^^` | | | | |
+| 0x00 | grass | `..` | | 0x05 | moon gate | `OO` |
+| 0x01 | wall | `##` | | 0x06 | shrine | `++` |
+| 0x02 | swamp | `~~` | | 0x08–0x0B | home floor of house 1–4 | `::` |
+| 0x03 | forest | `TT` | | other | unknown | `??` |
+| 0x04 | mountain | `^^` | | | | |
 
-Den eigenen Heimatboden (0x08 + Spielernummer − 1) hervorheben: in Farbe, oder invers wie auf dem Atari. Dort muss der Kern hin.
+Highlight your own home floor (0x08 + player number − 1): in colour, or inverse as on the Atari. That is where the core has to go.
 
-**4. Figuren darüber.** Erst den Kern, dann die anderen, damit ein Träger über dem Kern steht (der getragene Kern hat dieselbe Position wie sein Träger). Spieler als Figur + Nummer (`@1`; trägt er den Kern: `*1`), die eigene Figur hervorgehoben, ein abwesender Spieler als Nummer + `z`.
+**4. Figures on top.** First the core, then the others, so a carrier stands on top of the core (a carried core has the same position as its carrier). Players as figure + number (`@1`; carrying the core: `*1`), your own figure highlighted, a player who is away as number + `z`.
 
-Eigene Grafik: Die Tiles des Themes stehen als lesbare Pixel-Raster in [`themes/aetheria/tiles.txt`](../themes/aetheria/tiles.txt), je 8 Zeilen, `X` = Vordergrund, `o` = zweite Farbe, `.` = Hintergrund, 8 oder 16 Pixel breit. 16 breite Tiles werden zwei Zeichen (links, rechts). [`tools/tiles2atari.py`](../tools/tiles2atari.py) macht daraus den Atari-Zeichensatz; für C64, CPC und Apple II lässt sich das Skript als Vorlage nehmen (das Lesen der Datei übernimmt [`server/tiles.py`](../server/tiles.py)).
+Your own graphics: the theme's tiles are in [`themes/aetheria/tiles.txt`](../themes/aetheria/tiles.txt) as readable pixel grids, 8 rows each, `X` = foreground, `o` = second colour, `.` = background, 8 or 16 pixels wide. 16-pixel tiles become two characters (left, right). [`tools/tiles2atari.py`](../tools/tiles2atari.py) turns them into the Atari font; for the C64, CPC and Apple II the script can serve as a template (reading the file is done by [`server/tiles.py`](../server/tiles.py)).
 
-## Schritt 6: Eingabe senden
+## Step 6: sending input
 
-Alles, was der Client sendet, sind kurze Textzeilen mit CR LF:
+All the client sends are short text lines with CR LF:
 
-| Zeile | Wann | Was passiert |
+| Line | When | What happens |
 |---|---|---|
-| `MOVE <U\|D\|L\|R>` | Joystick wird in eine Richtung gedrückt | Der Held geht jeden Tick einen Schritt in diese Richtung, bis `MOVE N` kommt |
-| `MOVE N` | Joystick losgelassen | stehen bleiben |
-| `STEP <U\|D\|L\|R>` | eine Taste wurde gedrückt | genau ein Schritt beim nächsten Tick |
-| `PING` | 5 s lang nichts gesendet | nichts; zeigt nur, dass der Client noch da ist |
-| `BYE` | der Spieler beendet das Spiel | die Figur verschwindet sofort, kein Halten |
+| `MOVE <U\|D\|L\|R>` | the joystick is pushed in a direction | the hero takes one step in that direction every tick until `MOVE N` comes |
+| `MOVE N` | the joystick is let go | stand still |
+| `STEP <U\|D\|L\|R>` | a key was pressed | exactly one step at the next tick |
+| `PING` | nothing sent for 5 s | nothing; only shows that the client is still there |
+| `BYE` | the player quits | the figure disappears at once, no hold |
 
-Gegen einen Gegner oder Wächter laufen heißt angreifen; dafür gibt es keinen eigenen Befehl.
+Walking into an enemy or a guardian attacks it; there is no separate command for that.
 
-**`MOVE` nur bei Änderung senden**, nicht in jedem Durchlauf der Hauptschleife. Mehr als 20 Zeilen pro Tick wertet der Server als Flut und trennt die Verbindung.
+**Send `MOVE` only on change**, not on every pass of the main loop. The server treats more than 20 lines per tick as a flood and drops the connection.
 
-**Warum `STEP` für Tasten?** Auf den meisten Rechnern gibt es kein verlässliches „Taste losgelassen“. Schickt ein Client bei einem Tastendruck `MOVE D` und gleich danach `MOVE N`, kommen beide fast immer innerhalb desselben Ticks an, und der Held bewegt sich gar nicht (so war es bis 2026-11-28 im Atari-Client). `STEP` merkt sich der Server bis zum nächsten Tick. Tastatur-Wiederholung beim Festhalten ergibt dann einfach mehrere Schritte.
+**Why `STEP` for keys?** Most machines have no reliable "key released". If a client sends `MOVE D` on a key press and `MOVE N` right after it, both nearly always arrive within the same tick and the hero doesn't move at all (that was the case in the Atari client until 2026-11-28). The server keeps a `STEP` until the next tick. Holding a key with key repeat then simply gives several steps.
 
-## Schritt 7: Verbindungsabbruch
+## Step 7: lost connections
 
 | | Client | Server |
 |---|---|---|
-| nach 5 s ohne eigene Zeile | sendet `PING` | |
-| nach 10 s ohne ein Byte vom Server | Verbindung gilt als weg (der Server sendet sonst alle 250 ms) | |
-| nach 15 s ohne eine Zeile vom Client | | Figur gilt als abwesend, wird 60 s gehalten |
-| nach einem Abbruch | alle 2 s neu verbinden, bis zu 30-mal; im `HELLO` `- <TOKEN>` anhängen | erkennt den Token, gibt dieselbe Figur zurück, schickt `MAP` und `START` neu |
-| nach `BYE` | den Token vergessen: beim nächsten Mal ein neuer Spieler | Figur sofort weg |
+| after 5 s without a line of its own | sends `PING` | |
+| after 10 s without a byte from the server | the connection counts as gone (the server sends every 250 ms otherwise) | |
+| after 15 s without a line from the client | | the figure counts as away and is held for 60 s |
+| after a lost connection | reconnect every 2 s, up to 30 times; append `- <TOKEN>` to `HELLO` | recognises the token, gives back the same figure, sends `MAP` and `START` again |
+| after `BYE` | forget the token: next time you are a new player | the figure is gone at once |
 
-Der Token gilt nur, solange der Server die Figur hält. Ein abgelaufener oder unbekannter Token ist kein Fehler: Der Client wird einfach ein neuer Spieler.
+The token is only valid while the server holds the figure. An expired or unknown token is not an error: the client simply becomes a new player.
 
-## Den eigenen Client testen
+## Testing your own client
 
-Alles läuft auf einem Rechner, nur mit Python 3:
+Everything runs on one machine, with nothing but Python 3:
 
 ```sh
-python3 server/quest_server.py --port 6549 --size 20 --web 0 --no-view   # eigener Testserver, kleine Karte
-python3 tools/mini_client.py --port 6549                                # zum Vergleich: der Referenz-Client
-python3 tools/mini_client.py --port 6549 --dump 30 --steps DDDRR        # ohne Terminal: Bildschirm nach 30 Ticks
-python3 tools/quest_bot.py --port 6549 --bots 2                         # Gegner
-python3 tools/quest_bot.py --port 6549 --check --ticks 20               # prüft das Protokoll des Servers
+python3 server/quest_server.py --port 6549 --size 20 --web 0 --no-view   # your own test server, small map
+python3 tools/mini_client.py --port 6549                                # for comparison: the reference client
+python3 tools/mini_client.py --port 6549 --dump 30 --steps DDDRR        # without a terminal UI: the screen after 30 ticks
+python3 tools/quest_bot.py --port 6549 --bots 2                         # opponents
+python3 tools/quest_bot.py --port 6549 --check --ticks 20               # checks the server's protocol
 ```
 
-Nützliche Server-Optionen: `--size 20` (kleinste Karte, alles schnell erreichbar), `--seed N` (andere Karte), `--tick 1000` (langsamer, zum Mitlesen), `--silence 3 --hold 5` (Abbrüche schnell testen), `--data <ordner>` (eigenes Kriegs-Barometer, damit der Test das echte nicht verändert).
+Useful server options: `--size 20` (smallest map, everything close), `--seed N` (another map), `--tick 1000` (slower, to read along), `--silence 3 --hold 5` (test lost connections quickly), `--data <folder>` (a war barometer of its own, so the test doesn't touch the real one), `--lang de` (German texts, to check your client copes with other texts).
 
-Was ein neuer Client mindestens können sollte, bevor er mitspielt:
+What a new client should handle before it joins a game:
 
-- [ ] Handshake, Karte in beliebig kleinen Stücken, `START`
-- [ ] Frames, die über zwei Lesezugriffe verteilt ankommen
-- [ ] unbekannte Frame-Typen überspringen, unbekannte Tiles als `??`
-- [ ] Ausschnitt am Kartenrand: in alle vier Ecken laufen
-- [ ] `STATUS` und `MSG` an der richtigen Stelle, ohne Reste alter Texte
-- [ ] `MOVE` nur bei Änderung, `STEP` pro Tastendruck, `PING` nach 5 s
-- [ ] Server beenden und neu starten: der Client verbindet sich von selbst wieder
-- [ ] `ERR FULL`: fünften Client starten, er zeigt die Meldung und versucht es nicht endlos
+- [ ] handshake, map in arbitrarily small pieces, `START`
+- [ ] frames that arrive split across two reads
+- [ ] skip unknown frame types, unknown tiles as `??`
+- [ ] viewport at the map edge: walk into all four corners
+- [ ] `STATUS` and `MSG` in the right place, without leftovers of old texts
+- [ ] `MOVE` only on change, `STEP` per key press, `PING` after 5 s
+- [ ] stop and restart the server: the client reconnects by itself
+- [ ] `ERR FULL`: start a fifth client; it shows the message and does not retry forever
 
-## Wo was in `quest.c` steht
+## Where things are in `quest.c`
 
-| Schritt | Funktion | Plattform-Anteil |
+| Step | Function | Platform part |
 |---|---|---|
-| Verbinden, Handshake, Karte | `session()`, `get_line()`, `get_byte()`, `number()` | nur `network_open` und der Device-String `N:TCP://host:port/` |
-| Bytes holen | `fill()` | `network_status`, `network_read_nb`, die Uhr `jiffies()` |
-| Senden | `send_line()` | `network_write` |
-| Frames lesen, Eingabe | `play()` | Joystick `stick()`, Tastatur über `OS.ch` |
-| Zeichnen | `draw()`, `tile_glyphs()` | Bildschirmspeicher, Zeichensatz `setup_font()`, `internal()` |
-| Status und Meldungen | `status_field()`, `message()`, `show_status()` | Bildschirmspeicher |
-| Wiederverbinden | `main()` | Warteschleife mit `jiffies()` |
+| connect, handshake, map | `session()`, `get_line()`, `get_byte()`, `number()` | only `network_open` and the device string `N:TCP://host:port/` |
+| fetch bytes | `fill()` | `network_status`, `network_read_nb`, the clock `jiffies()` |
+| send | `send_line()` | `network_write` |
+| read frames, input | `play()` | joystick `stick()`, keyboard via `OS.ch` |
+| draw | `draw()`, `tile_glyphs()` | screen memory, font `setup_font()`, `internal()` |
+| status and messages | `status_field()`, `message()`, `show_status()` | screen memory |
+| reconnect | `main()` | wait loop with `jiffies()` |
 
-## Was noch kommt
+## What is coming
 
-Das Protokoll ist ein Entwurf. Feststehen Handshake, Kartenformat, Frame-Aufbau und die Frames oben. Mit den nächsten Regeln kommen neue Frame-Typen (0x14–0x7F: Bündnisse, Funksprüche) und neue Befehle vom Client. Ein Client, der unbekannte Frames überspringt, läuft mit neuen Servern weiter; er kann dann nur die neuen Dinge nicht. Änderungen stehen in [`protocol.md`](protocol.md) und in der Git-Historie.
+The protocol is a draft. Settled are the handshake, the map format, the frame layout and the frames above. With the next rules come new frame types (0x14–0x7F: pacts, radio messages) and new commands from the client. A client that skips unknown frames keeps working with newer servers; it just can't do the new things. Changes are in [`protocol.md`](protocol.md) and in the git history.
 
-Wer einen Client baut: gerne als eigenen Ordner unter `clients/<plattform>/`, mit README wie [`clients/atari/README.md`](../clients/atari/README.md).
+If you build a client: please put it in its own folder under `clients/<platform>/`, with a README like [`clients/atari/README.md`](../clients/atari/README.md).

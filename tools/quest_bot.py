@@ -31,9 +31,26 @@ K_CORE = 4
 WALL, MOUNTAIN, MOONGATE, HOME = 0x01, 0x04, 0x05, 0x08
 PING_AFTER = 5          # seconds without a line -> PING (decision 14)
 STEPS = {"U": (0, -1), "D": (0, 1), "L": (-1, 0), "R": (1, 0)}
-THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "themes", "aetheria", "theme.json")
-with open(THEME) as _f:
-    COMPASS = json.load(_f)["compass"]          # O NO N NW W SW S SO: east first, counter-clockwise
+THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "themes", "aetheria")
+# the texts of every language (theme.json = English, lang/*.json), so the bots work with --lang too
+TEXTS = []
+for _p in [os.path.join(THEME, "theme.json")] + sorted(
+        os.path.join(THEME, "lang", n) for n in os.listdir(os.path.join(THEME, "lang"))):
+    with open(_p) as _f:
+        TEXTS.append(json.load(_f))
+COMPASS = {}                                    # word -> 0-7: E NE N NW W SW S SE, counter-clockwise
+for _t in TEXTS:
+    COMPASS.update({word: i for i, word in enumerate(_t.get("compass", []))})
+
+
+def said(msgs, key, slot):
+    """Did one of the messages say theme message `key` (in any language) about player `slot`?"""
+    for t in TEXTS:
+        pattern = re.escape(t["messages"][key]).replace(r"\{slot\}", str(slot))
+        pattern = re.sub(r"\\\{\w+\\\}", ".*", pattern)
+        if any(re.fullmatch(pattern, m) for m in msgs):
+            return True
+    return False
 
 
 class ProtocolError(Exception):
@@ -98,11 +115,11 @@ def next_step(cells, w, h, start, goals):
 
 
 def compass_target(text, pos, w, h):
-    """'KERN: NO (14)' -> the cell the compass points at (roughly)."""
+    """'CORE: NE (14)' -> the cell the compass points at (roughly)."""
     m = re.search(r": (\S+) \((\d+)\)", text or "")
     if not m or m.group(1) not in COMPASS:
         return None
-    i, dist = COMPASS.index(m.group(1)), int(m.group(2))
+    i, dist = COMPASS[m.group(1)], int(m.group(2))
     dx = [1, 1, 0, -1, -1, -1, 0, 1][i]
     dy = [0, -1, -1, -1, 0, 1, 1, 1][i]
     return (min(w - 1, max(0, pos[0] + dx * dist)), min(h - 1, max(0, pos[1] + dy * dist)))
@@ -232,20 +249,20 @@ async def test_disconnect(host, port):
     r, wr, _, _, me, token = await connect(host, port, "DROP")
     wr.transport.abort()
     msgs = await observe(1.5)
-    expect(any("SPIELER %d" % me in m and "WEG" in m for m in msgs), "drop: player %d marked away" % me)
+    expect(said(msgs, "away", me), "drop: player %d marked away" % me)
     r, wr, _, _, me2, token2 = await connect(host, port, "DROP", token)
     expect(me2 == me and token2 == token, "reconnect with token: same player %d, same token" % me)
     msgs = await observe(1.0)
-    expect(any("SPIELER %d" % me in m and "ZURUECK" in m for m in msgs), "reconnect: player %d back" % me)
+    expect(said(msgs, "back", me), "reconnect: player %d back" % me)
 
     # 2. silent client (no PING) -> server closes after --silence, player away
     (_, closed), msgs = await asyncio.gather(ticks_for(r, 5), observe(5))
     expect(closed, "silence: server closed the quiet connection")
-    expect(any("SPIELER %d" % me in m and "WEG" in m for m in msgs), "silence: player %d marked away" % me)
+    expect(said(msgs, "away", me), "silence: player %d marked away" % me)
 
     # 3. hold runs out -> player removed; the old token gives a new player
     msgs = await observe(6.5)
-    expect(any("SPIELER %d" % me in m and "GEGANGEN" in m for m in msgs), "hold ran out: player %d left" % me)
+    expect(said(msgs, "left", me), "hold ran out: player %d left" % me)
     r, wr, _, _, me3, token3 = await connect(host, port, "DROP", token)
     expect(token3 != token, "expired token: joined as a new player (%d, new token)" % me3)
 
@@ -253,8 +270,7 @@ async def test_disconnect(host, port):
     wr.write(b"BYE\r\n")
     await wr.drain()
     msgs = await observe(1.0)
-    expect(any("SPIELER %d" % me3 in m and "GEGANGEN" in m for m in msgs) and
-           not any("SPIELER %d" % me3 in m and "WEG" in m for m in msgs), "BYE: left at once, no hold")
+    expect(said(msgs, "left", me3) and not said(msgs, "away", me3), "BYE: left at once, no hold")
     ob_w.write(b"BYE\r\n")
     ob_w.close()
 

@@ -227,6 +227,7 @@ async def main():
     ap.add_argument("--size", type=int, default=64, help="map width and height (20-64; below 20 the four citadels do not fit)")
     ap.add_argument("--seed", type=int, default=4)
     ap.add_argument("--theme", default="aetheria", help="theme pack in themes/")
+    ap.add_argument("--lang", default="en", help="language of the game texts: en, or a file in themes/<theme>/lang/ (de)")
     ap.add_argument("--data", default=os.path.join(ROOT, "server", "data"),
                     help="folder for the war barometer (wins per house)")
     ap.add_argument("--no-view", action="store_true", help="no overview map, log lines instead")
@@ -243,7 +244,7 @@ async def main():
             print("terminal too small for the overview (%dx%d, needs %dx%d) - use --no-view"
                   % (cols, rows, size, size // 2 + 14))
             return
-    game = Game(size, size, a.tick, a.seed, a.theme, a.data)
+    game = Game(size, size, a.tick, a.seed, a.theme, a.data, a.lang)
     game.tiles = tilesfile.parse(os.path.join(ROOT, "themes", a.theme, "tiles.txt"))
     game.echo = not view
     srv = Server(game, view, a.port, a.silence, a.hold)

@@ -1,189 +1,189 @@
 # Quest Protocol 1
 
-Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt, die Zellbreite, die Position des Spielers, welche Figuren der Server schickt und der Umgang mit Verbindungsabbrüchen und die Tile-Liste stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
+Status: **draft**. Decided (2026-11-28): the basic approach, tick length, ports, the layout of the binary frames, the map format, the viewport, the cell width, the player's position, which figures the server sends, lost connections and the tile list. Still open are the individual game frames, because they depend on the rules. This file is the source of truth for the protocol, not the code of any client.
 
-Wer einen Client schreiben will: [`client-guide.md`](client-guide.md) erklärt das Protokoll Schritt für Schritt, mit einem echten Mitschnitt.
+If you want to write a client: [`client-guide.md`](client-guide.md) explains the protocol step by step, with a real byte dump.
 
-Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
+The name is deliberately not "Protocol 2". In `retro-game-battle`, "Protocol 2" is already the HTTP polling on port 8080.
 
-## Entscheidungen (2026-11-28)
+## Decisions (2026-11-28)
 
-| # | Frage | Entscheidung | Grund |
+| # | Question | Decision | Reason |
 |---|---|---|---|
-| 1 | Eigenes Protokoll oder Protocol 1 von `retro-game-battle` erweitern? | **Eigenes Protokoll** mit eigener Spezifikation in diesem Repo | Bei `retro-game-battle` steuern die Clients nur, der Server zeichnet. Bei Quest zeichnet jeder Client seinen 40×24-Schirm selbst. Dazu kommen 4 statt 2 Spieler und Tastatur-Befehle. |
-| 2 | Framing | **Text-Handshake, danach binär** | Handshake, Lobby und Spielende als Textzeilen wie in Protocol 1, mit telnet testbar. Spielzustand als Binär-Frames, weil bei 9600 Baud jedes Byte zählt. |
-| 3 | Was schickt der Server pro Tick? | **Karte einmal, danach nur Figuren** | Der Client bekommt die Karte einmal pro Match und scrollt selbst. Pro Tick kommen nur bewegte Figuren, Statusleiste und Meldungen. |
-| 4 | Anti-Bot im Protokoll | **In v1 nur `HELLO`**, Schutz auf dem Server | Rate-Limits, IP-Sperren und Plausibilitätsprüfung auf dem Server. `CHALLENGE`/`AUTH` mit CRC16 wäre im offenen Quellcode nur eine Hürde für Anfänger. Ein Handshake kann später als eigene Protokollversion dazukommen. |
-| 5 | Tick-Länge | **250 ms als Vorgabe, der Server nennt sie in `START`** | In `retro-game-battle` gemessen: alle vier TCP-Clients halten 250 ms. Bei 9600 Baud bleiben etwa 240 Byte pro Tick, gebraucht werden etwa 110. Weil die Clients den Wert aus `START` lesen und nicht fest einbauen, lässt er sich später erhöhen, falls QL, PDP-11 oder CP/M nicht mithalten. |
-| 6 | Ports | **TCP 6540** für die Retro-Clients, **8540** für WebSocket. Beide auf dem Server einstellbar; die Clients haben 6540 als Vorgabe, die sich ändern lässt | 6502 ist schon dreifach belegt (`retro-game-battle`, Retro Tron Battle, Blues BBS), 6503–6520, 6602, 8000/8001, 8080, 8765 und 9997/9998 von Tests und Emulatoren. 6540/8540 ist in keinem unserer Projekte belegt, damit kann Quest auf demselben Rechner laufen wie die anderen, etwa auf der Messe. |
-| 7 | Binär-Frames | **Kopf `[typ][länge]`, Little-Endian, keine Prüfsumme, `TICK`-Frame am Ende jedes Ticks** | Siehe [Aufbau der Binär-Frames](#aufbau-der-binär-frames). |
-| 8 | Kartengröße | **Höchstens 64×64, Breite und Höhe stehen in der `MAP`-Zeile** | 4 KB passen in jedem Client neben fujinet-lib bzw. die M4-Lib und sind bei 9600 Baud in etwa 4 s übertragen. Kleinere Karten gehen ohne Änderung an den Clients. |
-| 9 | Inhalt einer Kartenzelle | **Tile-ID, jeder Client wählt Zeichen und Farbe selbst** | Gemeinsam ist allen sieben Plattformen nur druckbares ASCII. Mit Tile-IDs nutzen C64, Atari und CPC eigene Zeichensätze, der Apple IIe MouseText und die Terminals ein ASCII-Ersatzzeichen aus dieser Spezifikation. |
-| 10 | Sichtbarer Ausschnitt | **20×17 Zellen** (geändert 2026-11-28, vorher 20×11). Auf 40×24-Schirmen: Karte in Zeilen 0–16, Statusleiste in Zeilen 17–20 (je Zeile zwei Felder à höchstens 18 Zeichen), Trennlinie in Zeile 21, Meldungen in Zeilen 22–23 | Das Konzeptpapier (Fassung 4) zeichnet 22×22 mit einem Zeichen pro Zelle und der Statusleiste rechts. Mit 20×11 sah ein Spieler nur 5 Zeilen nach oben und unten, und im Prototyp blieben die Zeilen unter dem Ausschnitt fast leer. 20×17 behält das Aussehen von Entscheidung 11 und zeigt 340 Zellen (22×22: 484, 20×11: 220). Weil die Karte einmal kommt, scrollt jeder Client seinen Ausschnitt selbst; das Protokoll überträgt keinen Ausschnitt. Die Bedingung im Konzept `x < 22 && y < 22` wird zu `x < 20 && y < 17`. Der Finsternis-Radius (Konzept: 14×14) wird mit den Regeln neu festgelegt. |
-| 11 | Zeichen pro Zelle | **2 Zeichen breit**, der Ausschnitt füllt die 40 Spalten | Im Prototyp auf dem Atari verglichen ([1 Zeichen](screenshots/atari-layout1.png), [2 Zeichen](screenshots/atari-layout2.png)): Mit 2 Zeichen sind die Zellen ungefähr quadratisch, Wächter bekommen eine zweiteilige Form und Spieler Figur plus Nummer. Unter dem Ausschnitt bleiben 7 Zeilen für Statusleiste und Meldungen (Entscheidung 10). Betrifft nur die Clients mit 40 Spalten; das Protokoll ändert sich nicht. |
-| 12 | Position des Spielers im Ausschnitt | **Zelle 10 von 0–19, Zeile 8 von 0–16**; am Kartenrand bleibt der Ausschnitt stehen | Bei 20 Zellen gibt es keine Mitte: Zelle 10 liegt eine halbe Zelle rechts davon (Bildschirmspalten 20–21), links sind 10 Zellen zu sehen, rechts 9. Zeile 8 ist die echte Mitte (8 Zeilen darüber, 8 darunter). Ein 19 Zellen breiter Ausschnitt hätte eine echte Mitte, würde aber Entscheidung 10 ändern. Am Rand stehen bleiben heißt: Der Bildschirm ist immer voll Karte, der Spieler wandert dort aus der Mitte. Betrifft nur die Clients; das Protokoll ändert sich nicht. |
-| 13 | Welche Figuren der Server schickt | **Nur die im Ausschnitt des Spielers** | Der Server kennt Karte und Positionen und rechnet den Ausschnitt jedes Spielers nach denselben Regeln wie der Client (Entscheidungen 10 und 12). Die Clients sind Open Source; schickte der Server alle Figuren, könnte ein umgebauter Client alle Spieler und Wächter auf der Karte zeigen, ein Vorteil beim Kopfgeld und in der Diplomatie. Spart außerdem Bytes. Die Clients ändern sich nicht: `FIGURES` ist ohnehin jeden Tick die vollständige Liste, eine fehlende Figur ist einfach nicht sichtbar. Ob Verbündete einander sehen, kommt mit den Regeln, als eigener Frame. |
-| 14 | Wie der Server einen Abbruch merkt | **`PING` nach 5 s ohne eigene Zeile, nach 15 s Stille gilt der Client als weg** | Clients senden `MOVE` nur bei Änderungen, ein stehender Spieler schweigt. Ein stiller WLAN-Ausfall fällt TCP oft erst nach Minuten auf, und bei QL, PDP-11 und CP/M hält die Brücke die Verbindung, auch wenn der Rechner aus ist. Umgekehrt gilt für den Client: 10 s ohne ein Byte vom Server (der jeden Tick sendet) heißt Verbindung weg. |
-| 15 | Was mit der Figur passiert | **60 s halten, dann entfernen**; `BYE` entfernt sofort | Die Figur bleibt stehen und ist als abwesend markiert; kommt der Spieler rechtzeitig zurück, spielt er weiter. Wie „geschützt“ im Spiel aussieht, kommt mit den Regeln. Wer mit `BYE` geht, will gehen: kein Halten. |
-| 16 | Wie ein zurückkehrender Spieler erkannt wird | **Token aus `START`**, beim Wiederverbinden in `HELLO` zurückgeschickt | Name und Plattform sind nicht eindeutig (zwei `ATARIXL`). Der Client hält den Token im RAM; er geht nur verloren, wenn das Programm neu startet. Ein abgelaufener oder unbekannter Token heißt: neuer Spieler. |
-| 17 | Kacheln (Tile-Liste) | **0x00 Gras, 0x01 Zitadellenmauer, 0x02 Sumpf, 0x03 Wald, 0x04 Gebirge, 0x05 Mondtor, 0x06 Schrein, 0x08–0x0B Heimatboden der Häuser 1–4** (siehe [Tiles](#tiles)) | Die Gelände-Liste aus dem Konzeptpapier (Fassung 4, Abschnitt 3), ohne den Äther-Kern (Entscheidung 18) und um den Heimatboden ergänzt (Entscheidung 19). Tiefes Wasser aus dem Prototyp entfällt: das Gebirge sperrt schon, und jede Kachel kostet auf jeder Plattform ein eigenes Zeichen. 0x07 bleibt frei. |
-| 18 | Äther-Kern: Kachel oder Figur? | **Figur**, `FIGURES` Art 4 | Der Kern wird getragen und fällt bei 0 HP zu Boden. Als Figur wandert er mit seinem Träger, ohne dass sich Kartenzellen ändern. Sichtbar ist er wie jede Figur nur im eigenen Ausschnitt (Entscheidung 13); die Richtung zeigt der Kompass in der Statusleiste. Wird er getragen, hat er dieselbe Position wie der Träger. |
-| 19 | Woran erkennt man die eigene Zitadelle? | **Eigene Kachel „Heimatboden“ pro Haus** (0x08 + Haus − 1) | Die Clients zeichnen den Boden in der Hausfarbe (Atari rot, C64 blau, Apple grün, CPC/QL gelb), Terminals mit `:`. Abgeliefert ist der Kern, sobald sein Träger auf dem Heimatboden seines Hauses steht. Das Tor ist eine Lücke in der Mauer, keine eigene Kachel. |
+| 1 | Own protocol, or extend Protocol 1 of `retro-game-battle`? | **Own protocol** with its own specification in this repo | In `retro-game-battle` the clients only control, the server draws. In Quest every client draws its own 40×24 screen. On top of that: 4 players instead of 2, and keyboard commands. |
+| 2 | Framing | **Text handshake, then binary** | Handshake, lobby and end of the game as text lines like in Protocol 1, testable with telnet. Game state as binary frames, because at 9600 baud every byte counts. |
+| 3 | What does the server send per tick? | **The map once, then only figures** | The client gets the map once per match and scrolls by itself. Per tick only the figures, status bar and messages come. |
+| 4 | Anti-bot in the protocol | **Only `HELLO` in v1**, protection on the server | Rate limits, IP bans and plausibility checks on the server. `CHALLENGE`/`AUTH` with CRC16 would only stop beginners when the source is open. A handshake can come later as its own protocol version. |
+| 5 | Tick length | **250 ms by default, the server announces it in `START`** | Measured in `retro-game-battle`: all four TCP clients keep up with 250 ms. At 9600 baud that leaves about 240 bytes per tick; about 110 are needed. Because clients read the value from `START` instead of building it in, it can be raised later if the QL, PDP-11 or CP/M can't keep up. |
+| 6 | Ports | **TCP 6540** for the retro clients, **8540** for WebSocket. Both can be set on the server; the clients default to 6540, which can be changed | 6502 is already used three times (`retro-game-battle`, Retro Tron Battle, Blues BBS), 6503–6520, 6602, 8000/8001, 8080, 8765 and 9997/9998 by tests and emulators. 6540/8540 is used by none of our projects, so Quest can run on the same machine as the others, e.g. at the fair. |
+| 7 | Binary frames | **Header `[type][length]`, little-endian, no checksum, a `TICK` frame at the end of each tick** | See [Binary frames](#binary-frames). |
+| 8 | Map size | **At most 64×64; width and height are in the `MAP` line** | 4 KB fit into every client next to fujinet-lib or the M4 lib, and take about 4 s at 9600 baud. Smaller maps work without changing the clients. |
+| 9 | Content of a map cell | **A tile ID; each client chooses its own character and colour** | The only thing all seven platforms share is printable ASCII. With tile IDs, the C64, Atari and CPC use their own fonts, the Apple IIe MouseText, and the terminals an ASCII substitute from this specification. |
+| 10 | Viewport | **20×17 cells** (changed 2026-11-28, was 20×11). On 40×24 screens: map in rows 0–16, status bar in rows 17–20 (two fields of at most 18 characters per row), divider in row 21, messages in rows 22–23 | The concept paper (version 4) draws 22×22 with one character per cell and the status bar on the right. With 20×11 a player saw only 5 rows up and down, and in the prototype the rows below the viewport stayed almost empty. 20×17 keeps the look of decision 11 and shows 340 cells (22×22: 484, 20×11: 220). Because the map comes once, every client scrolls its viewport itself; the protocol does not transmit a viewport. The concept's condition `x < 22 && y < 22` becomes `x < 20 && y < 17`. The eclipse radius (concept: 14×14) is set with the rules. |
+| 11 | Characters per cell | **2 characters wide**; the viewport fills the 40 columns | Compared in the Atari prototype ([1 character](screenshots/atari-layout1.png), [2 characters](screenshots/atari-layout2.png)): with 2 characters the cells are roughly square, guardians get a two-part shape and players a figure plus number. Below the viewport there are 7 rows for status bar and messages (decision 10). Only concerns clients with 40 columns; the protocol does not change. |
+| 12 | Player position in the viewport | **Cell 10 of 0–19, row 8 of 0–16**; at the map edge the viewport stops | 20 cells have no middle: cell 10 is half a cell right of it (screen columns 20–21), with 10 cells visible to the left and 9 to the right. Row 8 is the true middle (8 rows above, 8 below). A 19-cell viewport would have a true middle but would change decision 10. Stopping at the edge means: the screen is always full of map, and the player moves away from the middle there. Only concerns the clients; the protocol does not change. |
+| 13 | Which figures the server sends | **Only those in the player's viewport** | The server knows the map and the positions and computes each player's viewport by the same rules as the client (decisions 10 and 12). The clients are open source; if the server sent all figures, a modified client could show every player and guardian on the map, an advantage for the bounty and diplomacy. It also saves bytes. The clients don't change: `FIGURES` is the complete list every tick anyway, a missing figure is simply not visible. Whether allies see each other comes with the rules, as its own frame. |
+| 14 | How the server notices a lost connection | **`PING` after 5 s without a line of its own; after 15 s of silence the client counts as gone** | Clients send `MOVE` only on change, so a player standing still is silent. A silent WLAN dropout often reaches TCP only after minutes, and on the QL, PDP-11 and CP/M the bridge keeps the connection even when the computer is off. The other way round, for the client: 10 s without a byte from the server (which sends every tick) means the connection is gone. |
+| 15 | What happens to the figure | **Held for 60 s, then removed**; `BYE` removes it at once | The figure stays where it is and is marked as away; if the player comes back in time, they play on. How "protected" looks in the game comes with the rules. Whoever leaves with `BYE` wants to leave: no hold. |
+| 16 | How a returning player is recognised | **Token from `START`**, sent back in `HELLO` when reconnecting | Name and platform are not unique (two `ATARIXL`s). The client keeps the token in RAM; it is only lost when the program restarts. An expired or unknown token means: a new player. |
+| 17 | Tiles (tile list) | **0x00 grass, 0x01 citadel wall, 0x02 swamp, 0x03 forest, 0x04 mountain, 0x05 moon gate, 0x06 shrine, 0x08–0x0B home floor of houses 1–4** (see [Tiles](#tiles)) | The terrain list from the concept paper (version 4, section 3), without the aether core (decision 18) and with the home floor added (decision 19). The prototype's deep water is dropped: the mountains already block, and every tile costs its own character on every platform. 0x07 stays free. |
+| 18 | Aether core: tile or figure? | **Figure**, `FIGURES` kind 4 | The core is carried and drops to the ground at 0 HP. As a figure it moves with its carrier without changing map cells. Like every figure it is visible only in your own viewport (decision 13); the compass in the status bar shows its direction. When carried, it has the same position as the carrier. |
+| 19 | How do you recognise your own citadel? | **A "home floor" tile per house** (0x08 + house − 1) | The clients draw the floor in the house colour (Atari red, C64 blue, Apple green, CPC/QL yellow), terminals with `:`. The core is delivered as soon as its carrier stands on the home floor of their house. The gate is a gap in the wall, not a tile of its own. |
 
-## Karte
+## Map
 
 ```
 MAP <w> <h> <bytes>
 ```
 
-- `w` und `h` sind 1 bis 64. `bytes` ist immer `w × h`; stimmt das nicht, bricht der Client ab.
-- Direkt nach dem Zeilenende folgen `bytes` Byte Kartendaten, zeilenweise von links oben: Byte `y × w + x` ist die Zelle (x, y), x und y zählen ab 0.
-- Jedes Byte ist eine **Tile-ID**, kein Zeichen. Wie ein Tile aussieht, entscheidet der Client.
-- Bit 7 ist reserviert und in v1 immer 0. Damit bleiben 128 Tile-IDs.
-- Kennt ein Client eine Tile-ID nicht, zeigt er `?`.
-- Ändert sich im Spiel eine Zelle, kommt dieselbe Tile-ID in einem Spiel-Frame.
+- `w` and `h` are 1 to 64. `bytes` is always `w × h`; if not, the client aborts.
+- Directly after the end of the line come `bytes` bytes of map data, row by row from the top left: byte `y × w + x` is the cell (x, y), with x and y counting from 0.
+- Each byte is a **tile ID**, not a character. The client decides what a tile looks like.
+- Bit 7 is reserved and always 0 in v1. That leaves 128 tile IDs.
+- A client that does not know a tile ID shows `?`.
+- When a cell changes during the game, the new tile ID comes in a `TILES` frame.
 
 ### Tiles
 
-Festgelegt in Entscheidung 17. Für jedes Tile legt die Spezifikation ein ASCII-Ersatzzeichen fest. Das benutzen die Terminals (PDP-11, CP/M), und jeder andere Client kann damit anfangen, bevor er eigene Grafik hat. Was ein Tile im Spiel bewirkt, entscheidet allein der Server; die Spalte „Wirkung“ ist hier nur zur Orientierung, die Regeln stehen im Konzeptpapier.
+Set in decision 17. For each tile the specification defines an ASCII substitute. The terminals (PDP-11, CP/M) use it, and every other client can start with it before it has its own graphics. What a tile does in the game is decided by the server alone; the "Effect" column is only for orientation, the rules are in [`rules.md`](rules.md).
 
-| ID | Tile | ASCII-Ersatz | Begehbar | Wirkung (Konzept, Abschnitt 3) |
+| ID | Tile | ASCII substitute | Walkable | Effect |
 |---|---|---|---|---|
-| 0x00 | Gras / Ebene | `.` | ja | 1 Tick pro Feld |
-| 0x01 | Zitadellenmauer | `#` | nein | umgibt die 4 Heimatburgen, je ein Tor (Lücke) |
-| 0x02 | Sumpf | `~` | ja | 2 Ticks pro Feld |
-| 0x03 | Wald | `T` | ja | verbirgt Spieler (Fog-of-War) |
-| 0x04 | Gebirge | `^` | nein | formt Pässe und Engstellen |
-| 0x05 | Mondtor | `O` | ja | teleportiert zum aktiven Partner-Portal |
-| 0x06 | Schrein | `+` | ja | Segen des Architekten |
-| 0x07 | frei | | | |
-| 0x08–0x0B | Heimatboden Haus 1–4 | `:` | ja | Abgabeort für den Kern; Farbe des Hauses |
-| 0x0C–0x7F | frei | | | |
+| 0x00 | Grass / plain | `.` | yes | 1 tick per cell |
+| 0x01 | Citadel wall | `#` | no | surrounds the 4 home castles, one gate (gap) each |
+| 0x02 | Swamp | `~` | yes | 2 ticks per cell |
+| 0x03 | Forest | `T` | yes | hides players (fog of war) |
+| 0x04 | Mountain | `^` | no | forms passes and narrows |
+| 0x05 | Moon gate | `O` | yes | teleports to the next gate |
+| 0x06 | Shrine | `+` | yes | Blessing of the Architect (heals) |
+| 0x07 | free | | | |
+| 0x08–0x0B | Home floor of house 1–4 | `:` | yes | where the core must be delivered; colour of the house |
+| 0x0C–0x7F | free | | | |
 
-Mondtore wechseln im Spiel ihre Position, und bei Doppel-Vollmond öffnet sich ein drittes Tor. Das sind Änderungen einzelner Kartenzellen (Spiel-Frame, noch festzulegen).
+Moon gates change their position during the game, and at a double full moon a third gate opens. These are changes of single map cells (`TILES` frame).
 
-Figuren (Spieler, Wächter, der Äther-Kern) sind keine Tiles. Sie kommen in eigenen Spiel-Frames und werden über die Karte gezeichnet.
+Figures (players, guardians, the aether core) are not tiles. They come in their own frame (`FIGURES`) and are drawn over the map.
 
-## Verbindungsabbruch
+## Lost connections
 
 ```
-Client -> Server:
-    HELLO <PLATFORM> <NAME> <VARIANT> [<PIN>|- [<TOKEN>]]   beim Wiederverbinden mit Token; ohne PIN steht dort -
-    PING                                                    nach 5 s ohne eigene Zeile
+Client -> server:
+    HELLO <PLATFORM> <NAME> <VARIANT> [<PIN>|- [<TOKEN>]]   with the token when reconnecting; without a PIN, - stands in its place
+    PING                                                    after 5 s without a line of its own
 
-Server -> Client:
-    START <tick-ms> <spieler> <token>                       Token: 8 Zeichen 0-9/A-F
+Server -> client:
+    START <tick-ms> <player> <token>                        token: 8 characters 0-9/A-F
 ```
 
-| Was passiert | Server | Andere Spieler sehen |
+| What happens | Server | The other players see |
 |---|---|---|
-| 15 s keine Zeile vom Client, oder TCP geschlossen | Figur wird gehalten, Verbindung geschlossen | eine Meldung (Text aus dem Theme, Aetheria: `SPIELER n (NAME) IST WEG`), die Figur als abwesend (`FIGURES` Art 3) |
-| Client kommt innerhalb von 60 s mit seinem Token wieder | bekommt dieselbe Figur und denselben Token, `MAP` und `START` werden neu geschickt | `SPIELER n (NAME) IST ZURUECK` |
-| Client meldet sich mit dem Token, während die alte Verbindung noch offen ist (er hat den Abbruch zuerst gemerkt) | die neue Verbindung übernimmt, die alte wird geschlossen | nichts |
-| 60 s ohne Rückkehr | Figur entfernt, Platz frei | `SPIELER n (NAME) IST GEGANGEN` |
-| Client sendet `BYE` | Figur sofort entfernt, kein Halten | `SPIELER n (NAME) IST GEGANGEN` |
-| Token unbekannt oder abgelaufen | wie ein neuer Spieler | `NAME IST SPIELER n (HAUS ...)` |
+| 15 s without a line from the client, or TCP closed | the figure is held, the connection closed | a message (text from the theme, Aetheria: `SPIELER n (NAME) IST WEG`), the figure as away (`FIGURES` kind 3) |
+| The client comes back within 60 s with its token | gets the same figure and the same token; `MAP` and `START` are sent again | `SPIELER n (NAME) IST ZURUECK` |
+| The client logs in with the token while the old connection is still open (it noticed the drop first) | the new connection takes over, the old one is closed | nothing |
+| 60 s without a return | the figure is removed, the seat is free | `SPIELER n (NAME) IST GEGANGEN` |
+| The client sends `BYE` | the figure is removed at once, no hold | `SPIELER n (NAME) IST GEGANGEN` |
+| Token unknown or expired | like a new player | `NAME IST SPIELER n (HAUS ...)` |
 
-Der Client verbindet sich nach einem Abbruch selbst neu (der Atari-Client: alle 2 s, bis zu 30-mal, also etwa so lange, wie der Server hält). Die Zeiten sind auf dem Server einstellbar (`--silence`, `--hold`); die Werte hier sind die Vorgaben.
+After a lost connection the client reconnects by itself (the Atari client: every 2 s, up to 30 times, so about as long as the server holds the figure). The times can be set on the server (`--silence`, `--hold`); the values here are the defaults.
 
-## Aufbau der Binär-Frames
+## Binary frames
 
-Jeder Frame hat einen Kopf aus zwei Byte, danach folgen die Nutzdaten:
+Every frame has a two-byte header, followed by the payload:
 
 ```
 +-------+---------+----------------------+
-| typ   | länge   | nutzdaten            |
-| 1 Byte| 1 Byte  | 0..255 Byte          |
+| type  | length  | payload              |
+| 1 byte| 1 byte  | 0..255 bytes         |
 +-------+---------+----------------------+
 ```
 
-- **`länge`** zählt nur die Nutzdaten, nicht den Kopf. Ein Frame ist also höchstens 257 Byte lang. Pro Tick werden etwa 110 Byte gebraucht.
-- **Unbekannte Typen** überspringt der Client anhand von `länge`. Neue Frame-Typen machen alte Clients deshalb nicht kaputt.
-- **Byte-Reihenfolge:** Werte mit mehr als einem Byte (z. B. HP, Punkte) sind Little-Endian, so wie 6502, Z80 und PDP-11 sie ablegen. Nur der QL-Client (68008) dreht die Bytes um.
-- **Keine Prüfsumme.** Bei TCP sichert TCP selbst. Bei QL, PDP-11 und CP/M muss die serielle Strecke zur Brücke 8-Bit-sauber sein und RTS/CTS benutzen. XON/XOFF ist verboten, weil sonst die Bytes 0x11 und 0x13 aus den Daten verschwinden.
-- **Aus dem Tritt:** Ohne Sync-Byte findet ein Client nach einem Lesefehler nicht wieder in den Strom. Merkt er das (unbekannter Zähler im `TICK`, Typ 0x00), trennt er die Verbindung und verbindet sich neu.
+- **`length`** counts only the payload, not the header. So a frame is at most 257 bytes long. About 110 bytes are needed per tick.
+- **Unknown types** are skipped by the client using `length`. That is why new frame types don't break old clients.
+- **Byte order:** values with more than one byte (e.g. HP, points) are little-endian, the way the 6502, Z80 and PDP-11 store them. Only the QL client (68008) swaps the bytes.
+- **No checksum.** Over TCP, TCP itself protects the data. On the QL, PDP-11 and CP/M the serial line to the bridge must be 8-bit clean and use RTS/CTS. XON/XOFF is forbidden, because the bytes 0x11 and 0x13 would vanish from the data.
+- **Out of step:** without a sync byte, a client cannot find its way back into the stream after a read error. If it notices (an unexpected counter in `TICK`, type 0x00), it drops the connection and reconnects.
 
-### Typen
+### Types
 
-| Typ | Name | Länge | Inhalt |
+| Type | Name | Length | Content |
 |---|---|---|---|
-| 0x00 | ungültig | – | wird nie gesendet; ein Client, der 0x00 als Typ liest, ist aus dem Tritt |
-| 0x01 | `TICK` | 1 | Tick-Zähler 0–255 (läuft über). Kommt nach allen Frames eines Ticks; erst dann zeichnet der Client neu. Springt der Zähler um mehr als 1, ist der Client zurückgefallen |
-| 0x02–0x0F | reserviert | | für weitere Steuer-Frames |
-| 0x10 | `FIGURES` | 4·n | Die Figuren im Ausschnitt des Spielers (Entscheidung 13), je `[id][art][x][y]`. Jeden Tick die vollständige Liste; eine fehlende Figur ist nicht sichtbar |
-| 0x11 | `STATUS` | 1–19 | `[feld 0–7][text]`: ein Feld der Statusleiste, ASCII, höchstens 18 Zeichen. Nur bei Änderung. Feld n steht auf 40×24-Schirmen in Zeile 17 + n/2, Spalte 0 oder 20 ([Regeln](rules.md#statusleiste)) |
-| 0x12 | `MSG` | 1–40 | Eine Meldung, ASCII, höchstens 40 Zeichen, für die Meldungszeilen |
-| 0x13 | `TILES` | 3·n | Geänderte Kartenzellen, je `[x][y][tile]` (wandernde Mondtore). An alle Spieler, unabhängig vom Ausschnitt, damit jeder Client eine aktuelle Karte hat |
-| 0x14–0x7F | Spiel-Frames | | Pakt-Anfrage, Funkspruch, ... Kommen mit den nächsten Regeln |
-| 0x80–0xFE | reserviert | | für spätere Protokollversionen |
-| 0xFF | `TEXT` | 0 | Ab dem nächsten Byte kommen wieder Textzeilen (z. B. `END`) |
+| 0x00 | invalid | – | never sent; a client that reads 0x00 as a type is out of step |
+| 0x01 | `TICK` | 1 | tick counter 0–255 (wraps). Comes after all frames of a tick; only then does the client redraw. If the counter jumps by more than 1, the client has fallen behind |
+| 0x02–0x0F | reserved | | for more control frames |
+| 0x10 | `FIGURES` | 4·n | the figures in the player's viewport (decision 13), each `[id][kind][x][y]`. The complete list every tick; a missing figure is not visible |
+| 0x11 | `STATUS` | 1–19 | `[field 0–7][text]`: one field of the status bar, ASCII, at most 18 characters. Only on change. On 40×24 screens field n goes to row 17 + n/2, column 0 or 20 ([rules](rules.md#status-bar)) |
+| 0x12 | `MSG` | 1–40 | a message, ASCII, at most 40 characters, for the message rows |
+| 0x13 | `TILES` | 3·n | changed map cells, each `[x][y][tile]` (moving moon gates). Sent to all players regardless of their viewport, so every client keeps an up-to-date map |
+| 0x14–0x7F | game frames | | pact request, radio message, ... come with the next rules |
+| 0x80–0xFE | reserved | | for later protocol versions |
+| 0xFF | `TEXT` | 0 | text lines again from the next byte on (e.g. `END`) |
 
-### Beispiel eines Ticks
+### Example of a tick
 
 ```
-.. Spiel-Frames dieses Ticks ..
-01 01 2A        TICK, Länge 1, Zähler 42 -> jetzt neu zeichnen
+.. game frames of this tick ..
+01 01 2A        TICK, length 1, counter 42 -> redraw now
 ```
 
-## Im Prototyp (vorläufig)
+## In the prototype (provisional)
 
-Der Prototyp (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) braucht schon ein paar Nachrichten, die noch nicht entschieden sind. Sie gelten nur, bis die Regeln feststehen:
+The prototype (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) already needs a few messages that are not decided yet. They apply only until the rules are settled:
 
-| Nachricht | Richtung | Inhalt |
+| Message | Direction | Content |
 |---|---|---|
-| `START <tick-ms> <spieler> <token>` | Server → Client | Tick-Länge, die eigene Spielernummer 1–4 und der Token (Entscheidung 16) |
-| `MOVE <U\|D\|L\|R\|N>` | Client → Server | für den Joystick, nur bei Änderung; der Server bewegt die Figur einen Schritt pro Tick, solange nicht `N` |
-| `STEP <U\|D\|L\|R>` | Client → Server | für Tasten: genau ein Schritt beim nächsten Tick (seit 2026-11-28). `MOVE D` und gleich danach `MOVE N` kämen meist im selben Tick an und bewegten nichts. Kommt `STEP`, gilt es in diesem Tick vor `MOVE` |
-| `PING` | Client → Server | nach 5 s ohne eigene Zeile (Entscheidung 14) |
-| `BYE` | Client → Server | Verbindung beenden |
-| `ERR FULL`, `ERR EXPECTED HELLO` | Server → Client | danach schließt der Server die Verbindung |
-| Figuren-IDs | | 1–4 = Spieler, ab 5 die Wächter, danach der Kern |
+| `START <tick-ms> <player> <token>` | server → client | tick length, your own player number 1–4 and the token (decision 16) |
+| `MOVE <U\|D\|L\|R\|N>` | client → server | for the joystick, only on change; the server moves the figure one step per tick until `N` |
+| `STEP <U\|D\|L\|R>` | client → server | for keys: exactly one step at the next tick (since 2026-11-28). `MOVE D` immediately followed by `MOVE N` would usually arrive within the same tick and move nothing. If a `STEP` is pending, it takes precedence over `MOVE` in that tick |
+| `PING` | client → server | after 5 s without a line of its own (decision 14) |
+| `BYE` | client → server | end the connection |
+| `ERR FULL`, `ERR EXPECTED HELLO` | server → client | the server closes the connection afterwards |
+| Figure IDs | | 1–4 = players, guardians from 5 on, then the core |
 
-Figuren-Arten in `FIGURES`: 1 = Spieler, 2 = Ork, 3 = Spieler abwesend, 4 = Äther-Kern (Entscheidung 18), 5 = Skelett, 6 = Drache. Trägt ein Spieler den Kern, hat der Kern dieselbe Position wie er.
+Figure kinds in `FIGURES`: 1 = player, 2 = orc, 3 = player away, 4 = aether core (decision 18), 5 = skeleton, 6 = dragon. When a player carries the core, the core has the same position.
 
-Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), Spieler n gehört zu Haus n und startet in dessen Zitadelle (Haus 1 Norden, 2 Süden, 3 Westen, 4 Osten), die Regeln v1 aus [`rules.md`](rules.md).
+Also in the prototype: no lobby (whoever comes plays at once, up to 4 players), player n belongs to house n and starts in its citadel (house 1 north, 2 south, 3 west, 4 east), rules v1 from [`rules.md`](rules.md).
 
-## Byte-Budget bei 9600 Baud
+## Byte budget at 9600 baud
 
-9600 Baud sind etwa 960 Byte/s. Beim Tick von 250 ms bleiben etwa 240 Byte pro Tick.
+9600 baud is about 960 bytes/s. With a 250 ms tick that leaves about 240 bytes per tick.
 
-| Übertragung | Größe (Annahme) | Dauer bei 9600 Baud |
+| Transfer | Size (assumed) | Time at 9600 baud |
 |---|---|---|
-| Karte einmal pro Match, höchstens 64×64 Zellen à 1 Byte | höchstens 4096 Byte | höchstens etwa 4,3 s, einmalig vor `START` |
-| Figuren pro Tick: höchstens 4 Spieler + 8 Wächter à 4 Byte, nur die im Ausschnitt | höchstens 48 Byte | höchstens etwa 50 ms |
-| Statusleiste und Meldungen, nur bei Änderung | unter 60 Byte | etwa 60 ms |
-| Frame-Köpfe (2 Byte pro Frame) und `TICK` (3 Byte) | etwa 10 Byte | etwa 10 ms |
+| Map once per match, at most 64×64 cells of 1 byte | at most 4096 bytes | at most about 4.3 s, once before `START` |
+| Figures per tick: at most 4 players + 8 guardians of 4 bytes, only those in the viewport | at most 48 bytes | at most about 50 ms |
+| Status bar and messages, only on change | under 60 bytes | about 60 ms |
+| Frame headers (2 bytes per frame) and `TICK` (3 bytes) | about 10 bytes | about 10 ms |
 
-Zum Vergleich hätten die Varianten aus dem Konzept etwa 2 s (Full-Frame) bzw. 1 s (Scroll-Delta) pro Schritt gekostet.
+For comparison, the variants from the concept would have cost about 2 s (full frame) or 1 s (scroll delta) per step.
 
-Was das kostet: Der Client braucht RAM für die Karte (4 KB bei 64×64) und eigene Scroll- und Zeichenroutinen.
+The cost: the client needs RAM for the map (4 KB at 64×64) and its own scroll and drawing routines.
 
-## Ablauf (Skizze)
+## Flow (sketch)
 
 ```
-Client -> Server, TCP 6540 (Textzeilen, mit CR oder LF abgeschlossen):
-    HELLO <PLATFORM> <NAME> <VARIANT> [PIN [TOKEN]]   wie in Protocol 1 von retro-game-battle, Token siehe Verbindungsabbruch
+Client -> server, TCP 6540 (text lines, ended with CR or LF):
+    HELLO <PLATFORM> <NAME> <VARIANT> [PIN [TOKEN]]   as in Protocol 1 of retro-game-battle, token see Lost connections
 
-Server -> Client (Textzeilen):
-    WAIT ...                                    Lobby, bis 4 Plätze besetzt sind (noch nicht im Prototyp)
-    MAP <w> <h> <bytes>                         danach folgen <bytes> Byte Tile-IDs, siehe Karte
-    START <tick-ms> ...                         Tick-Länge in ms (Vorgabe 250); ab hier Binär-Frames
+Server -> client (text lines):
+    WAIT ...                                    lobby, until 4 seats are taken (not in the prototype yet)
+    MAP <w> <h> <bytes>                         followed by <bytes> bytes of tile IDs, see Map
+    START <tick-ms> ...                         tick length in ms (default 250); binary frames from here on
 
-Server -> Client (binär, nach START):
-    <typ> <länge> <nutzdaten>                   Spiel-Frames eines Ticks
-    01 01 <zähler>                              TICK: Ende des Ticks, jetzt zeichnen
+Server -> client (binary, after START):
+    <type> <length> <payload>                   game frames of a tick
+    01 01 <counter>                             TICK: end of the tick, draw now
     ...
-    FF 00                                       TEXT: ab hier wieder Textzeilen
+    FF 00                                       TEXT: text lines again from here
 
-Server -> Client (Textzeilen):
-    END ...                                     (noch nicht im Prototyp)
+Server -> client (text lines):
+    END ...                                     (not in the prototype yet)
 ```
 
-Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich Textzeilen. Sie sind kurz und kommen selten.
+The client's input (movement, pacts, radio messages) will probably stay text lines. They are short and rare.
 
-## Noch offen
+## Still open
 
-- Spiel-Frames für Bündnisse und Funksprüche
-- Eingabe-Befehle: Bewegung, Pakt `P`/`Y`/`N`, `X`, Funksprüche `1`–`4`, auf dem Joystick abgebildet
-- Brücke Seriell zu TCP für QL, PDP-11 und CP/M (läuft das in voller Länge über 9600 Baud?)
-- Ob die WebSocket-Anbindung (Port 8540) dieselben Frames transportiert
+- Game frames for pacts and radio messages
+- Input commands: movement, pact `P`/`Y`/`N`, `X`, radio messages `1`–`4`, mapped onto the joystick
+- Serial-to-TCP bridge for the QL, PDP-11 and CP/M (does everything fit through 9600 baud?)
+- Whether the WebSocket connection (port 8540) carries the same frames

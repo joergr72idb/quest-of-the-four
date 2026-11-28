@@ -77,9 +77,20 @@ def frame(ftype, payload=b""):
     return bytes([ftype, len(payload)]) + payload
 
 
-def load_theme(theme_id):
-    with open(os.path.join(ROOT, "themes", theme_id, "theme.json"), encoding="ascii") as f:
-        return json.load(f)
+def load_theme(theme_id, lang=None):
+    """themes/<id>/theme.json (English), with themes/<id>/lang/<lang>.json laid over it: a
+    language file holds only the texts, each section replacing the same section of theme.json."""
+    folder = os.path.join(ROOT, "themes", theme_id)
+    with open(os.path.join(folder, "theme.json"), encoding="ascii") as f:
+        theme = json.load(f)
+    if lang and lang != "en":
+        with open(os.path.join(folder, "lang", lang + ".json"), encoding="ascii") as f:
+            for key, value in json.load(f).items():
+                if isinstance(value, dict) and isinstance(theme.get(key), dict):
+                    theme[key] = {**theme[key], **value}
+                else:
+                    theme[key] = value
+    return theme
 
 
 # ---- the map ------------------------------------------------------------------------------
@@ -190,10 +201,10 @@ class Player:
 # ---- the game -----------------------------------------------------------------------------
 
 class Game:
-    def __init__(self, w, h, tick_ms, seed, theme="aetheria", data_dir=None):
+    def __init__(self, w, h, tick_ms, seed, theme="aetheria", data_dir=None, lang=None):
         self.rng = random.Random(seed)
         self.w, self.h, self.tick_ms = w, h, tick_ms
-        self.theme = load_theme(theme)
+        self.theme = load_theme(theme, lang)
         self.map, self.spawns = make_map(w, h, self.rng)
         self.players = {}                               # slot -> Player
         self.ticks = 0                                  # since the start; counter = ticks & 0xFF

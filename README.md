@@ -1,79 +1,79 @@
 # Quest of the Four
 
-4-Spieler-Netzwerkspiel für Retro-Rechner (Atari XL/XE, C64, CPC, Apple IIe, geplant auch QL, PDP-11, CP/M) auf Basis von `retro-game-battle` und den FujiNet-/M4-Devkits.
+A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe; QL, PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
-Status: spielbarer Prototyp (2026-11-28). Server mit den Regeln v1, Atari-Client, Python-Bots, zwei Browser-Bildschirme. Bündnisse, Funksprüche, Kopfgeld und Phantome fehlen noch.
+Status: playable prototype (2026-11-28). Server with rules v1, Atari client, Python bots, two browser screens. Pacts, radio messages, bounty and phantoms are still missing.
 
-| Atari XL (atari800 + FujiNet-PC) | Die Stoffkarte `/map` im Browser |
+| Atari XL (atari800 + FujiNet-PC) | The cloth map `/map` in the browser |
 |---|---|
-| ![Atari XL](docs/screenshots/atari-rules.png) | ![Stoffkarte](docs/screenshots/map-cloth.png) |
+| ![Atari XL](docs/screenshots/atari-rules.png) | ![Cloth map](docs/screenshots/map-cloth.png) |
 
-## Worum es geht
+## What it is about
 
-Vier Häuser, vier Zitadellen: Atari im Norden, Commodore im Süden, Apple im Westen, Amstrad im Osten. In der Mitte liegt der Äther-Kern im Sumpf. Wer ihn in die eigene Zitadelle trägt, gewinnt die Runde. Unterwegs: Orks, Skelette und ein Drache, die Runen fallen lassen, Schreine, die heilen, und Mondtore, die mit den Phasen der Monde Solis und Lunaris wandern. Alle Regeln: [docs/rules.md](docs/rules.md).
+Four houses, four citadels: Atari in the north, Commodore in the south, Apple in the west, Amstrad in the east. The aether core lies in the swamp in the middle. Whoever carries it into their own citadel wins the round. On the way: orcs, skeletons and a dragon that drop runes, shrines that heal, and moon gates that move with the phases of the two moons Solis and Lunaris. All rules: [docs/rules.md](docs/rules.md).
 
-## Mitspielen
+## Playing
 
-Gebraucht werden Python 3 (nur die Standardbibliothek) und für den Atari-Client das Atari-Kit (siehe unten, einmal `tools/setup-linux.sh` bzw. `tools/setup-macos.sh` im Kit).
+You need Python 3 (standard library only) and, for the Atari client, the Atari kit (see below; run `tools/setup-linux.sh` or `tools/setup-macos.sh` in the kit once).
 
 ```sh
 git clone git@github.com:joergr72idb/quest-of-the-four.git && cd quest-of-the-four
-python3 server/quest_server.py                 # Terminal 1: der Server (Übersicht im Terminal, braucht 64x46 Zeichen)
-python3 tools/quest_bot.py --bots 3            # Terminal 2: drei Bots als Gegner (optional)
-cd clients/atari && make run                   # Terminal 3: Atari in atari800, Joystick = Cursortasten + Leertaste
+python3 server/quest_server.py                 # terminal 1: the server (overview in the terminal, needs 64x46 characters)
+python3 tools/quest_bot.py --bots 3            # terminal 2: three bots as opponents (optional)
+cd clients/atari && make run                   # terminal 3: the Atari in atari800, joystick = cursor keys + Space
 ```
 
-Im Browser:
+In the browser:
 
-- http://127.0.0.1:8541/map: die Stoffkarte mit Kriegs-Barometer, Champions und Monden
-- http://127.0.0.1:8541/chronicle: die Chronik, zeigt jedes Ereignis als Pixel-Szene, mit Ton (einmal klicken)
+- http://127.0.0.1:8541/map: the cloth map with the war barometer, the champions and the moons
+- http://127.0.0.1:8541/chronicle: the chronicle, shows each event as a pixel scene, with sound (click once)
 
-Im LAN mit mehreren Rechnern: den Server mit `--web-host 0.0.0.0` starten und den Atari-Client mit `make SERVER=<IP des Servers>` bauen. Auf einem echten Atari mit FujiNet: `quest.xex` auf die SD-Karte kopieren und booten.
+In a LAN with several computers: start the server with `--web-host 0.0.0.0` and build the Atari client with `make SERVER=<server IP>`. On a real Atari with FujiNet: copy `quest.xex` to the SD card and boot it.
 
-Bedienung am Atari: Joystick (festhalten = weiterlaufen) oder CTRL+Pfeiltasten (ein Schritt pro Druck). Laufen, in Gegner hineinlaufen = angreifen, über den Kern laufen = aufheben. **Q** beendet.
+Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one step per press). Walking into an enemy attacks it, walking over the core picks it up. **Q** quits.
 
-## Was im Repo steckt
+## What is in the repo
 
-- `server/quest_server.py`: der Server, nur Python-Standardbibliothek. TCP 6540, 250-ms-Tick, 64×64-Karte (`--size 33` für die Messe-Arena). Zeigt im Terminal die ganze Karte (`--no-view` für Logzeilen), im Browser `/map` und `/chronicle` (Port 8541, `--web 0` schaltet sie ab). Das Kriegs-Barometer liegt in `server/data/`. WebSocket (8540) fehlt noch.
-- `server/game.py`: die Regeln v1, alle Zahlen in `RULES` und `GUARDIANS`.
-- `themes/aetheria/`: das Theme-Pack: `theme.json` (alle Texte), `tiles.txt` (die Grafik als lesbares Pixel-Raster, für Atari und Browser).
-- `clients/atari/`: der Atari-XL-Client, gebaut mit dem Atari-Kit. Siehe [clients/atari/README.md](clients/atari/README.md).
-- `tools/quest_bot.py`: Bots in Python, die wie ein Retro-Client spielen. `--bots 3` drei Gegner, `--check --ticks 20` prüft das Protokoll, `--test-disconnect` den Umgang mit Abbrüchen (Server dafür mit `--silence 3 --hold 5`), `--flaky 45` lässt einen Bot alle 45 s die Verbindung verlieren.
-- `tools/tiles2atari.py`: macht aus `tiles.txt` den Atari-Zeichensatz.
-- `tools/mini_client.py`: Referenz-Client im Terminal, nur Python-Standardbibliothek. Zeigt das ganze Protokoll ohne Hardware-Details, als Vorlage für eigene Clients.
+- `server/quest_server.py`: the server, Python standard library only. TCP 6540, 250 ms tick, 64×64 map (`--size 33` for the fair arena). Shows the whole map in the terminal (`--no-view` for log lines), and `/map` and `/chronicle` in the browser (port 8541, `--web 0` turns them off). The war barometer is kept in `server/data/`. WebSocket (8540) is still missing.
+- `server/game.py`: rules v1, all numbers in `RULES` and `GUARDIANS`.
+- `themes/aetheria/`: the theme pack: `theme.json` (all texts), `tiles.txt` (the graphics as readable pixel grids, for the Atari and the browser).
+- `clients/atari/`: the Atari XL client, built with the Atari kit. See [clients/atari/README.md](clients/atari/README.md).
+- `tools/quest_bot.py`: bots in Python that play like a retro client. `--bots 3` three opponents, `--check --ticks 20` checks the protocol, `--test-disconnect` the handling of lost connections (start the server with `--silence 3 --hold 5` for it), `--flaky 45` makes one bot lose its connection every 45 s.
+- `tools/tiles2atari.py`: turns `tiles.txt` into the Atari font.
+- `tools/mini_client.py`: reference client for a terminal, Python standard library only. Shows the whole protocol without hardware details, as a template for your own client.
 
-## Dokumente
+## Documents
 
-- [docs/konzept-check-2026-11-26.md](docs/konzept-check-2026-11-26.md): Konzept-Check gegen die GitHub-Basis (Quelle: Claude-Doc https://claude.ai/artifact/11uxuv8fNUb7JCU2iPndGG)
-- [docs/protocol.md](docs/protocol.md): Quest Protocol 1, Entwurf mit den Grundsatzentscheidungen vom 2026-11-28
-- [docs/rules.md](docs/rules.md): die Regeln v1
-- [docs/client-guide.md](docs/client-guide.md): **einen eigenen Client schreiben**, Schritt für Schritt mit einem echten Mitschnitt
-- [Konzeptpapier, Fassung 4 (26.11.2026)](docs/konzept-fassung-4-2026-11-26.pdf): Story, Regeln, Theme-Packs, Datenschutz, Messeaufbau. Wo es dem Protokoll widerspricht, gilt [`docs/protocol.md`](docs/protocol.md).
+- [docs/client-guide.md](docs/client-guide.md): **writing your own client**, step by step with a real byte dump of a session
+- [docs/protocol.md](docs/protocol.md): Quest Protocol 1, draft with the decisions of 2026-11-28
+- [docs/rules.md](docs/rules.md): rules v1
+- [docs/concept-check-2026-11-26.md](docs/concept-check-2026-11-26.md): concept check against the GitHub code base (source: Claude Doc https://claude.ai/artifact/11uxuv8fNUb7JCU2iPndGG)
+- [Concept paper, version 4 (2026-11-26, German)](docs/konzept-fassung-4-2026-11-26.pdf): story, rules, theme packs, privacy, fair setup. Where it contradicts the protocol, [`docs/protocol.md`](docs/protocol.md) wins.
 
-## Toolchains für die Clients
+## Toolchains for the clients
 
-Die Clients werden mit unseren eigenen Development Kits gebaut. Sie liegen als `git subtree --squash` im Repo, damit jeder Checkout alles enthält:
+The clients are built with our own development kits. They are in the repo as `git subtree --squash`, so every checkout has everything:
 
-| Plattform | Kit im Repo | Repository | Toolchain | Emulator |
+| Platform | Kit in the repo | Repository | Toolchain | Emulator |
 |---|---|---|---|---|
 | Atari XL/XE + FujiNet | `devkits/development-kit-atari-xl-and-fujinet/` | [development-kit-atari-xl-and-fujinet](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet) | cc65 + fujinet-lib (FastBasic optional) | atari800 + FujiNet-PC |
-| C64 + FujiNet | `devkits/development-kit-c64-and-fujinet/` | [development-kit-c64-and-fujinet](https://github.com/joergr72idb/development-kit-c64-and-fujinet) | cc65 + fujinet-lib | VICE (FujiNet-Fork) + FujiNet-PC |
-| CPC + M4 | `devkits/development-kit-cpc-and-m4/` | [development-kit-cpc-and-m4](https://github.com/joergr72idb/development-kit-cpc-and-m4) | SDCC + RASM + iDSK | CPCSyntaxError mit M4 |
+| C64 + FujiNet | `devkits/development-kit-c64-and-fujinet/` | [development-kit-c64-and-fujinet](https://github.com/joergr72idb/development-kit-c64-and-fujinet) | cc65 + fujinet-lib | VICE (FujiNet fork) + FujiNet-PC |
+| CPC + M4 | `devkits/development-kit-cpc-and-m4/` | [development-kit-cpc-and-m4](https://github.com/joergr72idb/development-kit-cpc-and-m4) | SDCC + RASM + iDSK | CPCSyntaxError with M4 |
 | Apple IIe + FujiNet | `devkits/development-kit-apple2-and-fujinet/` | [development-kit-apple2-and-fujinet](https://github.com/joergr72idb/development-kit-apple2-and-fujinet) | cc65 + fujinet-lib, cadius | FujiNet Go Apple II |
 
-Auf dem CPC kommt dieselbe Netzwerk-API wie bei fujinet-lib aus `lib/fujinet-network-cpc/` (Subtree von [fujinet-network-cpc](https://github.com/joergr72idb/fujinet-network-cpc)). So können sich die Clients den Netzwerkcode teilen.
+On the CPC, the same network API as fujinet-lib comes from `lib/fujinet-network-cpc/` (subtree of [fujinet-network-cpc](https://github.com/joergr72idb/fujinet-network-cpc)), so the clients can share their network code.
 
-Wie man ein Kit einrichtet, steht in dessen README. Alle Kits laufen auf Linux und macOS, und `make shot` funktioniert headless.
+How to set up a kit is in its README. All kits run on Linux and macOS, and `make shot` works headless.
 
-Wenn sich ein Kit ändert, wird es in seinem eigenen Repo gepflegt und hier nachgezogen:
+When a kit changes, it is maintained in its own repo and pulled in here:
 
 ```sh
 git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git main --squash
 git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb/fujinet-network-cpc.git main --squash
 ```
 
-Für QL, PDP-11 und CP/M gibt es noch keine Kits.
+There are no kits yet for the QL, PDP-11 and CP/M.
 
-## Lizenz
+## Licence
 
-GPL-3.0-or-later, siehe [LICENSE](LICENSE).
+GPL-3.0-or-later, see [LICENSE](LICENSE).
