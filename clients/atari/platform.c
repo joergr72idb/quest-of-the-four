@@ -167,6 +167,11 @@ unsigned char plat_stick(void)
 {
     unsigned char j = ~PIA.porta & 0x0F;
 
+    /* The OS starts its attract mode (colours cycle, the "screensaver") after about 9 minutes
+       without a key press, and the joystick doesn't count as one. The game screen changes all
+       the time anyway, so keep the counter at 0. plat_stick() runs every pass of the loop. */
+    OS.atract = 0;
+
     if (j & 1) return 1;
     if (j & 2) return 2;
     if (j & 4) return 3;
