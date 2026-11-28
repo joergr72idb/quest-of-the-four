@@ -114,6 +114,7 @@ static unsigned int last_rx, last_tx;   /* plat_clock() of the last byte in, las
 static unsigned int last_poll;          /* plat_clock() of the last network_status() */
 #endif
 static unsigned char quiet_ticks;       /* TICK frames since our last line */
+static uint16_t pending;                /* bytes still waiting in the network device after a read */
 static unsigned char ping_ticks;        /* PING after this many: 5 s in ticks (from START) */
 
 /* Fetches what has arrived: ask how many bytes wait, then read them without blocking.
@@ -144,15 +145,14 @@ static unsigned char fill(void)
             lost = 1;
         return 0;
     }
-    if (waiting > sizeof rx)
-        waiting = sizeof rx;
-    r = network_read_nb(spec, rx, waiting);
+    r = network_read_nb(spec, rx, waiting > sizeof rx ? sizeof rx : waiting);
     if (r <= 0) {
         if (r < 0)
             lost = 1;
         return 0;
     }
     rxlen = r;
+    pending = waiting - r;              /* more than rx holds: we are behind (see T_TICK) */
     last_rx = plat_clock();
     return 1;
 }
@@ -438,6 +438,13 @@ static unsigned char play(void)
                 last = payload[0];
                 have_last = 1;
                 ++quiet_ticks;
+                /* More bytes behind this TICK means later ticks have already arrived: we are
+                   late (a slow draw, an emulator that was in the background). Drawing each old
+                   tick would keep us late for good, showing the past while the player's keys
+                   act on the present. So skip the drawing and parse on: only the newest tick
+                   is drawn, and the client catches up within one or two ticks. */
+                if (rxpos < rxlen || pending)
+                    continue;
                 draw();
                 break;                  /* back to the input once per tick */
             } else if (ftype == T_TEXT) {
