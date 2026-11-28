@@ -30,7 +30,7 @@ Die Nachrichten, die der Prototyp über die Entscheidungen hinaus benutzt, stehe
 
 - [docs/konzept-check-2026-11-26.md](docs/konzept-check-2026-11-26.md): Konzept-Check gegen die GitHub-Basis (Quelle: Claude-Doc https://claude.ai/artifact/11uxuv8fNUb7JCU2iPndGG)
 - [docs/protocol.md](docs/protocol.md): Quest Protocol 1, Entwurf mit den Grundsatzentscheidungen vom 2026-11-28
-- Konzeptpapier: fehlt noch, lag nur im claude.ai-Chat „Quest of Four“
+- [Konzeptpapier, Fassung 4 (26.11.2026)](docs/konzept-fassung-4-2026-11-26.pdf): Story, Regeln, Theme-Packs, Datenschutz, Messeaufbau. Wo es dem Protokoll widerspricht, gilt [`docs/protocol.md`](docs/protocol.md).
 
 ## Toolchains für die Clients
 
