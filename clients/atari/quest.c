@@ -2,7 +2,7 @@
  *
  * Speaks Quest Protocol 1 (docs/protocol.md): HELLO, then MAP (tile IDs) and START as text
  * lines, then binary frames [type][len][payload] until TEXT. The map stays in RAM; the client
- * scrolls its 20x11 viewport itself and redraws once per TICK frame.
+ * scrolls its 20x17 viewport itself and redraws once per TICK frame.
  *
  * Each cell is two characters wide, so the viewport fills the 40 columns (decision 11 in
  * docs/protocol.md). Joystick 1 or CTRL+arrows move, Q quits.
@@ -29,10 +29,11 @@
 
 #define MAP_MAX   64
 #define VIEW_W    20
-#define VIEW_H    11
+#define VIEW_H    17
 #define VIEW_PX   10            /* where the player stands in the viewport (cell, row), decision 12 */
-#define VIEW_PY   5
-#define VIEW_ROW  2             /* first screen row of the viewport */
+#define VIEW_PY   8
+#define VIEW_ROW  0             /* first screen row of the viewport; rows 17-20 status,
+                                   21 divider, 22-23 messages (decision 10) */
 #define MAX_FIG   16
 
 #define T_TICK    0x01
@@ -205,19 +206,20 @@ static void setup_font(void)
 
 static void show_status(void)
 {
-    sprintf(text, "QUEST OF THE FOUR  PLAYER %u", me);
-    clear_row(0);
-    put_str(0, 0, text);
-    clear_row(22);
-    put_str(22, 0, "STICK=MOVE  Q=QUIT");
+    sprintf(text, "QUEST OF THE FOUR    PLAYER %u", me);
+    clear_row(17);
+    put_str(17, 0, text);
+    clear_row(19);
+    put_str(19, 0, "STICK=MOVE           Q=QUIT");
+    memset(screen + 21 * 40, internal(0x12), 40);       /* divider: ATASCII line */
 }
 
 static void message(const char *s)
 {
-    /* the last three messages, scrolling up in rows 18-20 */
-    memmove(screen + 18 * 40, screen + 19 * 40, 80);
-    clear_row(20);
-    put_str(20, 0, s);
+    /* the last two messages, scrolling up in rows 22-23 */
+    memmove(screen + 22 * 40, screen + 23 * 40, 40);
+    clear_row(23);
+    put_str(23, 0, s);
 }
 
 static unsigned char tile_glyph(unsigned char t)
@@ -281,7 +283,7 @@ static void draw(void)
         memcpy(screen + (VIEW_ROW + vy) * 40, row, 40);
     }
     sprintf(text, "X %2u  Y %2u  MAP %ux%u          ", px, py, mw, mh);
-    put_str(1, 0, text);                                /* padded: no clear, no flicker */
+    put_str(18, 0, text);                               /* padded: no clear, no flicker */
 }
 
 /* ---- input ---------------------------------------------------------------------------- */
@@ -385,7 +387,7 @@ static unsigned char play(void)
                 if (have_last && payload[0] != (unsigned char)(last + 1)) {
                     ++behind;
                     sprintf(text, "BEHIND %u", behind);
-                    put_str(23, 0, text);
+                    put_str(20, 0, text);
                 }
                 last = payload[0];
                 have_last = 1;

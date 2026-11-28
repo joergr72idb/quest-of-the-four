@@ -6,9 +6,9 @@ Status: Konzeptphase. Ein erster Prototyp von Server und Atari-Client läuft (20
 
 ## Prototyp
 
-| Server-Übersicht | Atari XL, Ausschnitt 20×11, 2 Zeichen pro Zelle |
+| Server-Übersicht | Atari XL, Ausschnitt 20×17, 2 Zeichen pro Zelle |
 |---|---|
-| ![Server](docs/screenshots/server-view.png) | ![Atari XL](docs/screenshots/atari-layout2.png) |
+| ![Server](docs/screenshots/server-view.png) | ![Atari XL](docs/screenshots/atari-20x17.png) |
 
 Zuschauerseite im Browser (die Rahmen zeigen, was jeder Client sieht):
 

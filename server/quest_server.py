@@ -39,8 +39,8 @@ WALKABLE = {FLOOR}
 
 MAX_PLAYERS = 4
 GUARDIANS = 8
-VIEW_W, VIEW_H = 20, 11                 # decision 10
-VIEW_PX, VIEW_PY = 10, 5                # decision 12
+VIEW_W, VIEW_H = 20, 17                 # decision 10
+VIEW_PX, VIEW_PY = 10, 8                # decision 12
 DIRS = {"U": (0, -1), "D": (0, 1), "L": (-1, 0), "R": (1, 0), "N": (0, 0)}
 
 
@@ -214,7 +214,7 @@ class Game:
         self.counter = (self.counter + 1) & 0xFF
 
     def viewport(self, p):
-        """The player's 20x11 viewport, same rules as the clients (decisions 10 and 12):
+        """The player's 20x17 viewport, same rules as the clients (decisions 10 and 12):
         player in cell 10, row 5, the viewport stops at the map edge."""
         ox = min(max(p.fig.x - VIEW_PX, 0), max(self.w - VIEW_W, 0))
         oy = min(max(p.fig.y - VIEW_PY, 0), max(self.h - VIEW_H, 0))
@@ -298,7 +298,7 @@ WEB_PAGE = r"""<!doctype html>
 </style></head><body><main>
 <canvas id="c" width="640" height="640"></canvas>
 <aside><h1>Quest of the Four</h1><div id="status">connecting...</div>
-<h2>Players (frame = what the client sees: 20&times;11)</h2><div id="players"></div>
+<h2>Players (frame = what the client sees: 20&times;17)</h2><div id="players"></div>
 <h2>Log</h2><div id="log"></div></aside></main>
 <script>
 const TILE = ["#282830", "#aaaaaa", "#1e46c8"], PL = {1:"#e63c3c", 2:"#3cd23c", 3:"#f0d228", 4:"#3cc8e6"};
@@ -319,7 +319,7 @@ function draw(st) {
   for (const p of st.players) {
     g.globalAlpha = p.away === null ? 1 : 0.35;
     g.strokeStyle = PL[p.slot]; g.lineWidth = 2;
-    g.strokeRect(p.view[0] * S + 1, p.view[1] * S + 1, 20 * S - 2, 11 * S - 2);
+    g.strokeRect(p.view[0] * S + 1, p.view[1] * S + 1, 20 * S - 2, 17 * S - 2);
     g.fillStyle = PL[p.slot]; g.fillRect(p.x * S, p.y * S, S, S);
     g.fillStyle = "#000"; g.font = "bold " + (S - 1) + "px monospace"; g.fillText(p.slot, p.x * S + S / 4, p.y * S + S - 2);
     g.globalAlpha = 1;
