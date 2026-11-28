@@ -110,11 +110,11 @@ TEXT = {
             ("dragon", None, "Dragon, guards the altar"),
             ("phantom", None, "Aether phantom"),
         ],
-        "marks": "On the Atari a hero is the figure plus a number; <code>!</code> instead of the number marks a traitor with a bounty, number + <code>z</code> a player whose connection dropped.",
+        "marks": "A hero is the figure plus their player number; <code>!</code> instead of the number marks a traitor with a bounty, number + <code>z</code> a player whose connection dropped. <b>Apple IIe:</b> letters instead of pictures: <code>.</code> grass, <code>TT</code> forest, <code>~~</code> swamp, <code>/\\</code> mountains, <code>()</code> moon gate, <code>++</code> shrine, <code>::</code> home floor, <code>&lt;&gt;</code> core, <code>@1</code> hero (<code>*1</code> carrying the core), <code>oo ss DD WW</code> orc, skeleton, dragon, phantom.",
         "controls_h": "Controls",
-        "controls_cols": ("", "Joystick", "Keyboard (Atari)"),
+        "controls_cols": ("", "Joystick", "Keyboard"),
         "controls": [
-            ("Walk", "push and hold", "CTRL + arrow keys: one step per press"),
+            ("Walk", "push and hold", "one step per press: cursor keys (Atari: CTRL + arrows)"),
             ("Attack", "walk into the enemy", "the same"),
             ("Pick up the core", "walk onto it", "the same"),
             ("Offer a pact", "hold fire + push towards the house", "<k>P</k> then <k>1</k>–<k>4</k>"),
@@ -125,7 +125,7 @@ TEXT = {
             ("Leave the game", "", "<k>Q</k>"),
         ],
         "compass": "Fire + direction points at a house: <b>up Atari</b> (north), <b>down Commodore</b> (south), <b>left Apple</b> (west), <b>right Amstrad</b> (east). Once you have an ally, the same move sends a radio message instead.",
-        "emu": "In the atari800 emulator the cursor keys are the joystick and Space is fire.",
+        "emu": "No joystick? The keyboard plays everything. In an emulator a joystick can also be put on the keyboard (see the setup guide). The C64 reads port 2.",
         "pact_h": "Pacts, betrayal and radio",
         "pact": [
             "One ally per house. An offer waits %d ticks for an answer; everybody learns when a pact is made." % R["pact_offer"],
@@ -197,11 +197,11 @@ TEXT = {
             ("dragon", None, "Drache, bewacht den Altar"),
             ("phantom", None, "Äther-Phantom"),
         ],
-        "marks": "Auf dem Atari ist ein Held die Figur plus Nummer; <code>!</code> statt der Nummer markiert einen Verräter mit Kopfgeld, Nummer + <code>z</code> einen Spieler, dessen Verbindung weg ist.",
+        "marks": "Ein Held ist die Figur plus Spielernummer; <code>!</code> statt der Nummer markiert einen Verräter mit Kopfgeld, Nummer + <code>z</code> einen Spieler, dessen Verbindung weg ist. <b>Apple IIe:</b> Zeichen statt Bilder: <code>.</code> Gras, <code>TT</code> Wald, <code>~~</code> Sumpf, <code>/\\</code> Gebirge, <code>()</code> Mondtor, <code>++</code> Schrein, <code>::</code> Heimatboden, <code>&lt;&gt;</code> Kern, <code>@1</code> Held (<code>*1</code> mit Kern), <code>oo ss DD WW</code> Ork, Skelett, Drache, Phantom.",
         "controls_h": "Steuerung",
-        "controls_cols": ("", "Joystick", "Tastatur (Atari)"),
+        "controls_cols": ("", "Joystick", "Tastatur"),
         "controls": [
-            ("Laufen", "drücken und halten", "CTRL + Pfeiltasten: ein Schritt pro Druck"),
+            ("Laufen", "drücken und halten", "ein Schritt pro Druck: Cursortasten (Atari: CTRL + Pfeile)"),
             ("Angreifen", "in den Gegner laufen", "genauso"),
             ("Kern aufheben", "darauf laufen", "genauso"),
             ("Pakt anbieten", "Feuer halten + Richtung des Hauses", "<k>P</k>, dann <k>1</k>–<k>4</k>"),
@@ -212,7 +212,7 @@ TEXT = {
             ("Spiel verlassen", "", "<k>Q</k>"),
         ],
         "compass": "Feuer + Richtung zeigt auf ein Haus: <b>hoch Atari</b> (Norden), <b>runter Commodore</b> (Süden), <b>links Apple</b> (Westen), <b>rechts Amstrad</b> (Osten). Hast du einen Verbündeten, schickt dieselbe Bewegung stattdessen einen Funkspruch.",
-        "emu": "Im Emulator atari800 sind die Cursortasten der Joystick und die Leertaste ist Feuer.",
+        "emu": "Kein Joystick? Die Tastatur reicht für alles. Im Emulator lässt sich ein Joystick auch auf die Tastatur legen (siehe Einrichtung). Der C64 liest Port 2.",
         "pact_h": "Pakte, Verrat und Funk",
         "pact": [
             "Ein Verbündeter pro Haus. Ein Angebot wartet %d Ticks auf Antwort; alle erfahren, wenn ein Pakt geschlossen wird." % R["pact_offer"],
@@ -276,7 +276,7 @@ dl.fields dd { margin: 0; }
 .small { font-size: 8.4pt; color: #5a4a3a; margin: 5px 0 0; }
 table { border-collapse: collapse; width: 100%; }
 th { text-align: left; font: 700 8.6pt Georgia, serif; color: #7a5a3a; border-bottom: 1px solid #b08a5a; padding: 2px 5px; }
-td { padding: 3px 5px; border-bottom: 1px solid #eadfcc; vertical-align: middle; }
+td { padding: 2px 5px; border-bottom: 1px solid #eadfcc; vertical-align: middle; }
 td:first-child { font-weight: 700; }
 k { display: inline-block; font: 700 8.4pt "DejaVu Sans Mono", monospace; border: 1px solid #8a7a6a; border-bottom-width: 2px;
     border-radius: 3px; padding: 0 4px; background: #fbf8f2; }

@@ -53,6 +53,7 @@ Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one st
 ## Documents
 
 - **Players' handout** (2 pages, A4): [English](docs/handout/quest-handout-en.pdf) · [Deutsch](docs/handout/quest-handout-de.pdf). Rebuilt from the theme and `RULES` with `python3 tools/make_handout.py`.
+- **Setup guide for players** (VPN, emulators, clients; 2 pages): [English](docs/handout/quest-setup-en.pdf) · [Deutsch](docs/handout/quest-setup-de.pdf). `python3 tools/make_setup_guide.py --server <address>` rebuilds it; `tools/make_dist.sh` builds the four client files to hand out into `dist/` (not in git: the Apple disk contains ProDOS).
 - [docs/client-guide.md](docs/client-guide.md): **writing your own client**, step by step with a real byte dump of a session
 - [docs/protocol.md](docs/protocol.md): Quest Protocol 1, draft with the decisions of 2026-11-28
 - [docs/rules.md](docs/rules.md): rules v1
