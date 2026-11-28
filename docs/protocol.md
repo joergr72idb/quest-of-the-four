@@ -1,6 +1,6 @@
 # Quest Protocol 1
 
-Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge und Ports stehen (2026-11-28), die Nachrichten im Detail noch nicht. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
+Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports und der Aufbau der Binär-Frames stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
 
 Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
 
@@ -14,6 +14,42 @@ Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „P
 | 4 | Anti-Bot im Protokoll | **In v1 nur `HELLO`**, Schutz auf dem Server | Rate-Limits, IP-Sperren und Plausibilitätsprüfung auf dem Server. `CHALLENGE`/`AUTH` mit CRC16 wäre im offenen Quellcode nur eine Hürde für Anfänger. Ein Handshake kann später als eigene Protokollversion dazukommen. |
 | 5 | Tick-Länge | **250 ms als Vorgabe, der Server nennt sie in `START`** | In `retro-game-battle` gemessen: alle vier TCP-Clients halten 250 ms. Bei 9600 Baud bleiben etwa 240 Byte pro Tick, gebraucht werden etwa 110. Weil die Clients den Wert aus `START` lesen und nicht fest einbauen, lässt er sich später erhöhen, falls QL, PDP-11 oder CP/M nicht mithalten. |
 | 6 | Ports | **TCP 6540** für die Retro-Clients, **8540** für WebSocket. Beide auf dem Server einstellbar; die Clients haben 6540 als Vorgabe, die sich ändern lässt | 6502 ist schon dreifach belegt (`retro-game-battle`, Retro Tron Battle, Blues BBS), 6503–6520, 6602, 8000/8001, 8080, 8765 und 9997/9998 von Tests und Emulatoren. 6540/8540 ist in keinem unserer Projekte belegt, damit kann Quest auf demselben Rechner laufen wie die anderen, etwa auf der Messe. |
+| 7 | Binär-Frames | **Kopf `[typ][länge]`, Little-Endian, keine Prüfsumme, `TICK`-Frame am Ende jedes Ticks** | Siehe [Aufbau der Binär-Frames](#aufbau-der-binär-frames). |
+
+## Aufbau der Binär-Frames
+
+Jeder Frame hat einen Kopf aus zwei Byte, danach folgen die Nutzdaten:
+
+```
++-------+---------+----------------------+
+| typ   | länge   | nutzdaten            |
+| 1 Byte| 1 Byte  | 0..255 Byte          |
++-------+---------+----------------------+
+```
+
+- **`länge`** zählt nur die Nutzdaten, nicht den Kopf. Ein Frame ist also höchstens 257 Byte lang. Pro Tick werden etwa 110 Byte gebraucht.
+- **Unbekannte Typen** überspringt der Client anhand von `länge`. Neue Frame-Typen machen alte Clients deshalb nicht kaputt.
+- **Byte-Reihenfolge:** Werte mit mehr als einem Byte (z. B. HP, Punkte) sind Little-Endian, so wie 6502, Z80 und PDP-11 sie ablegen. Nur der QL-Client (68008) dreht die Bytes um.
+- **Keine Prüfsumme.** Bei TCP sichert TCP selbst. Bei QL, PDP-11 und CP/M muss die serielle Strecke zur Brücke 8-Bit-sauber sein und RTS/CTS benutzen. XON/XOFF ist verboten, weil sonst die Bytes 0x11 und 0x13 aus den Daten verschwinden.
+- **Aus dem Tritt:** Ohne Sync-Byte findet ein Client nach einem Lesefehler nicht wieder in den Strom. Merkt er das (unbekannter Zähler im `TICK`, Typ 0x00), trennt er die Verbindung und verbindet sich neu.
+
+### Typen
+
+| Typ | Name | Länge | Inhalt |
+|---|---|---|---|
+| 0x00 | ungültig | – | wird nie gesendet; ein Client, der 0x00 als Typ liest, ist aus dem Tritt |
+| 0x01 | `TICK` | 1 | Tick-Zähler 0–255 (läuft über). Kommt nach allen Frames eines Ticks; erst dann zeichnet der Client neu. Springt der Zähler um mehr als 1, ist der Client zurückgefallen |
+| 0x02–0x0F | reserviert | | für weitere Steuer-Frames |
+| 0x10–0x7F | Spiel-Frames | | Figuren, Statusleiste, Meldung, geänderte Kartenzelle, Pakt-Anfrage, Funkspruch. Werden zusammen mit den Regeln festgelegt |
+| 0x80–0xFE | reserviert | | für spätere Protokollversionen |
+| 0xFF | `TEXT` | 0 | Ab dem nächsten Byte kommen wieder Textzeilen (z. B. `END`) |
+
+### Beispiel eines Ticks
+
+```
+.. Spiel-Frames dieses Ticks ..
+01 01 2A        TICK, Länge 1, Zähler 42 -> jetzt neu zeichnen
+```
 
 ## Byte-Budget bei 9600 Baud
 
@@ -24,6 +60,7 @@ Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „P
 | Karte einmal pro Match, 64×64 Zellen à 1 Byte | 4096 Byte | etwa 4,3 s, einmalig vor `START` |
 | Figuren pro Tick: 4 Spieler + 8 Wächter à 4 Byte | 48 Byte | etwa 50 ms |
 | Statusleiste und Meldungen, nur bei Änderung | unter 60 Byte | etwa 60 ms |
+| Frame-Köpfe (2 Byte pro Frame) und `TICK` (3 Byte) | etwa 10 Byte | etwa 10 ms |
 
 Zum Vergleich hätten die Varianten aus dem Konzept etwa 2 s (Full-Frame) bzw. 1 s (Scroll-Delta) pro Schritt gekostet.
 
@@ -41,9 +78,12 @@ Server -> Client (Textzeilen):
     START <tick-ms> ...                         Tick-Länge in ms (Vorgabe 250); ab hier Binär-Frames
 
 Server -> Client (binär, nach START):
-    <typ> <länge> <nutzdaten>                   Typ z. B. Figuren, Status, Meldung, Kartenzelle geändert
+    <typ> <länge> <nutzdaten>                   Spiel-Frames eines Ticks
+    01 01 <zähler>                              TICK: Ende des Ticks, jetzt zeichnen
+    ...
+    FF 00                                       TEXT: ab hier wieder Textzeilen
 
-Server -> Client (zurück zu Text):
+Server -> Client (Textzeilen):
     END ...
 ```
 
@@ -53,7 +93,7 @@ Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich 
 
 - Regeldauern (z. B. Respawn nach 5 Ticks): in Ticks oder in Sekunden festlegen? In Ticks ändert sich ihre echte Dauer, wenn der Tick angepasst wird
 - Kartengröße und Zeichensatz der Kartenzellen (gemeinsamer Nenner aller Plattformen)
-- Wie die Binär-Frames im Einzelnen aufgebaut sind: Typen, Byte-Reihenfolge, ob eine Prüfsumme nötig ist (TCP hat schon eine)
+- Die Spiel-Frames 0x10–0x7F im Einzelnen (hängen von den Regeln ab)
 - Eingabe-Befehle: Bewegung, Pakt `P`/`Y`/`N`, `X`, Funksprüche `1`–`4`, auf dem Joystick abgebildet
 - Was bei einem Verbindungsabbruch passiert (Reconnect, Platz an eine KI geben)
 - Brücke Seriell zu TCP für QL, PDP-11 und CP/M (läuft das in voller Länge über 9600 Baud?)
