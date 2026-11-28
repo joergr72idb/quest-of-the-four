@@ -10,9 +10,11 @@ Status: playable prototype (2026-11-28). Server with rules v2 (everything from t
 | **Apple IIe + FujiNet** | **Schneider/Amstrad CPC + M4** |
 | ![Apple IIe](docs/screenshots/apple2.png) | ![CPC](docs/screenshots/cpc.png) |
 
-All four in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError) against the same server. And the cloth map `/map` in the browser:
+All four in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
 
 ![Cloth map](docs/screenshots/map-cloth.png)
+
+![Chronicle](docs/screenshots/chronicle.png)
 
 ## What it is about
 
@@ -34,7 +36,7 @@ The other clients the same way: `make -C clients/c64 run` (VICE), `make -C clien
 In the browser:
 
 - http://127.0.0.1:8541/map: the cloth map with the war barometer, the champions and the moons
-- http://127.0.0.1:8541/chronicle: the chronicle, shows each event as a pixel scene, with sound (click once)
+- http://127.0.0.1:8541/chronicle: the chronicle, shows each event as a pixel scene, with sound (click once). `?silent` leaves out the sound and the click (a silent screen); `?replay` plays the latest big event at once, `?replay=VICTORY` the latest of that type
 
 In a LAN with several computers: start the server with `--web-host 0.0.0.0` (for the browser screens) and build the clients with `make SERVER=<server IP>` (the default is 192.168.17.158, this machine). On a real Atari with FujiNet: copy `quest.xex` to the SD card and boot it.
 

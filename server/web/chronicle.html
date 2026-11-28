@@ -274,6 +274,11 @@ async function poll() {
       const all = await (await fetch("/api/events")).json();
       lastEvent = all.length ? all[all.length - 1].id : 0;
       for (const e of all.slice(-10)) addLog(e);
+      // /chronicle?replay: play the latest important event at once (after a reload, screenshots);
+      // ?replay=VICTORY: the latest event of that type
+      const want = new URLSearchParams(location.search).get("replay");
+      const last = all.filter(e => want ? e.type === want : IMPORTANT.includes(e.type)).pop();
+      if (last && want !== null) queue.push(last);
     }
     const list = await (await fetch("/api/events?since=" + lastEvent)).json();
     for (const e of list) { lastEvent = e.id; queue.push(e); addLog(e); }
@@ -292,7 +297,9 @@ function addLog(e) {
   while (log.children.length > 30) log.lastChild.remove();
 }
 
-document.getElementById("sound").onclick = () => {
+// /chronicle?silent: no sound, no "click for sound" overlay (a silent screen, screenshots)
+if (new URLSearchParams(location.search).has("silent")) document.getElementById("sound").remove();
+else document.getElementById("sound").onclick = () => {
   audio = new (window.AudioContext || window.webkitAudioContext)();
   document.getElementById("sound").remove();
   play([[60, .1], [67, .2]]);
