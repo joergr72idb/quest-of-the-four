@@ -1,6 +1,6 @@
 # Quest Protocol 1
 
-Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames und das Kartenformat stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
+Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat und der sichtbare Ausschnitt stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
 
 Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
 
@@ -17,6 +17,7 @@ Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „P
 | 7 | Binär-Frames | **Kopf `[typ][länge]`, Little-Endian, keine Prüfsumme, `TICK`-Frame am Ende jedes Ticks** | Siehe [Aufbau der Binär-Frames](#aufbau-der-binär-frames). |
 | 8 | Kartengröße | **Höchstens 64×64, Breite und Höhe stehen in der `MAP`-Zeile** | 4 KB passen in jedem Client neben fujinet-lib bzw. die M4-Lib und sind bei 9600 Baud in etwa 4 s übertragen. Kleinere Karten gehen ohne Änderung an den Clients. |
 | 9 | Inhalt einer Kartenzelle | **Tile-ID, jeder Client wählt Zeichen und Farbe selbst** | Gemeinsam ist allen sieben Plattformen nur druckbares ASCII. Mit Tile-IDs nutzen C64, Atari und CPC eigene Zeichensätze, der Apple IIe MouseText und die Terminals ein ASCII-Ersatzzeichen aus dieser Spezifikation. |
+| 10 | Sichtbarer Ausschnitt | **20×11 Zellen** | Entspricht dem gezeichneten Layout im Konzept. Weil die Karte einmal kommt, scrollt jeder Client seinen Ausschnitt selbst; das Protokoll überträgt keinen Ausschnitt. Ersetzt den 11×11-Ausschnitt mit der Bedingung `x < 22 && y < 22`, gilt jetzt `x < 20 && y < 11`. |
 
 ## Karte
 
@@ -120,7 +121,7 @@ Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich 
 ## Noch offen
 
 - Regeldauern (z. B. Respawn nach 5 Ticks): in Ticks oder in Sekunden festlegen? In Ticks ändert sich ihre echte Dauer, wenn der Tick angepasst wird
-- Größe des sichtbaren Ausschnitts (20×11 oder 11×11, hängt vom Bildschirm-Layout im Konzeptpapier ab)
+- Ausschnitt: Ist eine Zelle 1 oder 2 Zeichen breit (20 oder 40 Spalten auf dem 40×24-Schirm)? Wo steht der Spieler bei 20 Spalten (Spalte 9 oder 10, es gibt keine Mitte)? Schickt der Server alle Figuren oder nur die im Ausschnitt? Nur die im Ausschnitt spart Bytes und erschwert Schummeln, die Karte selbst kennt aber jeder Client ganz
 - Die endgültige Tile-Liste (hängt von den Regeln ab)
 - Die Spiel-Frames 0x10–0x7F im Einzelnen (hängen von den Regeln ab)
 - Eingabe-Befehle: Bewegung, Pakt `P`/`Y`/`N`, `X`, Funksprüche `1`–`4`, auf dem Joystick abgebildet

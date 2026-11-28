@@ -68,7 +68,7 @@ Weitere Punkte:
 
 - [x] Protokoll festlegen: neues Protocol 2 oder Erweiterung von `docs/protocol.md` (entschieden 2026-11-28: eigenes „Quest Protocol 1“, siehe [protocol.md](protocol.md))
 - [ ] Tick-Länge sowie Kampf-, HP-, Respawn- und Runen-Regeln im Konzept wiederherstellen (Tick entschieden 2026-11-28: 250 ms, in `START` angekündigt, siehe [protocol.md](protocol.md); Regeln offen)
-- [ ] Kartenausschnitt und Scrolling so festlegen, dass 9600 Baud tragfähig sind
+- [x] Kartenausschnitt und Scrolling so festlegen, dass 9600 Baud tragfähig sind (entschieden 2026-11-28: Karte bis 64×64 einmal pro Match, Ausschnitt 20×11, Client scrollt selbst, siehe [protocol.md](protocol.md))
 - [ ] Repo-Struktur entscheiden: eigenes Repo mit Subtree-Einbindung der Devkits
 - [ ] Lizenz (GPL-3) und Datenschutzkonzept für Avatare und Fotos festlegen
 - [ ] Kompilierbarkeit des Cores für DECUS C und C68 früh testen
