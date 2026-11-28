@@ -1,6 +1,6 @@
 # Quest Protocol 1
 
-Status: **Entwurf**. Die Grundsatzentscheidungen stehen (2026-11-28), die Nachrichten im Detail noch nicht. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
+Status: **Entwurf**. Die Grundsatzentscheidungen und die Tick-Länge stehen (2026-11-28), die Nachrichten im Detail noch nicht. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
 
 Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
 
@@ -12,10 +12,11 @@ Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „P
 | 2 | Framing | **Text-Handshake, danach binär** | Handshake, Lobby und Spielende als Textzeilen wie in Protocol 1, mit telnet testbar. Spielzustand als Binär-Frames, weil bei 9600 Baud jedes Byte zählt. |
 | 3 | Was schickt der Server pro Tick? | **Karte einmal, danach nur Figuren** | Der Client bekommt die Karte einmal pro Match und scrollt selbst. Pro Tick kommen nur bewegte Figuren, Statusleiste und Meldungen. |
 | 4 | Anti-Bot im Protokoll | **In v1 nur `HELLO`**, Schutz auf dem Server | Rate-Limits, IP-Sperren und Plausibilitätsprüfung auf dem Server. `CHALLENGE`/`AUTH` mit CRC16 wäre im offenen Quellcode nur eine Hürde für Anfänger. Ein Handshake kann später als eigene Protokollversion dazukommen. |
+| 5 | Tick-Länge | **250 ms als Vorgabe, der Server nennt sie in `START`** | In `retro-game-battle` gemessen: alle vier TCP-Clients halten 250 ms. Bei 9600 Baud bleiben etwa 240 Byte pro Tick, gebraucht werden etwa 110. Weil die Clients den Wert aus `START` lesen und nicht fest einbauen, lässt er sich später erhöhen, falls QL, PDP-11 oder CP/M nicht mithalten. |
 
 ## Byte-Budget bei 9600 Baud
 
-9600 Baud sind etwa 960 Byte/s. Bei 250-ms-Ticks bleiben etwa 240 Byte pro Tick, bei 300 ms etwa 290 Byte.
+9600 Baud sind etwa 960 Byte/s. Beim Tick von 250 ms bleiben etwa 240 Byte pro Tick.
 
 | Übertragung | Größe (Annahme) | Dauer bei 9600 Baud |
 |---|---|---|
@@ -36,7 +37,7 @@ Client -> Server (Textzeilen, mit CR oder LF abgeschlossen):
 Server -> Client (Textzeilen):
     WAIT ...                                    Lobby, bis 4 Plätze besetzt sind
     MAP <w> <h> <bytes>                         danach folgen <bytes> Byte Karte, roh
-    START ...                                   ab hier schickt der Server Binär-Frames
+    START <tick-ms> ...                         Tick-Länge in ms (Vorgabe 250); ab hier Binär-Frames
 
 Server -> Client (binär, nach START):
     <typ> <länge> <nutzdaten>                   Typ z. B. Figuren, Status, Meldung, Kartenzelle geändert
@@ -49,7 +50,7 @@ Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich 
 
 ## Noch offen
 
-- Tick-Länge (250 ms wie in `retro-game-battle` oder 300 ms wie im alten Konzept)
+- Regeldauern (z. B. Respawn nach 5 Ticks): in Ticks oder in Sekunden festlegen? In Ticks ändert sich ihre echte Dauer, wenn der Tick angepasst wird
 - Port: 6502 kollidiert mit `retro-game-battle`, wenn beide Server auf demselben Rechner laufen
 - Kartengröße und Zeichensatz der Kartenzellen (gemeinsamer Nenner aller Plattformen)
 - Wie die Binär-Frames im Einzelnen aufgebaut sind: Typen, Byte-Reihenfolge, ob eine Prüfsumme nötig ist (TCP hat schon eine)
