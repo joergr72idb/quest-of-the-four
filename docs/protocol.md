@@ -1,6 +1,6 @@
 # Quest Protocol 1
 
-Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt, die Zellbreite, die Position des Spielers, welche Figuren der Server schickt und der Umgang mit Verbindungsabbrüchen stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
+Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt, die Zellbreite, die Position des Spielers, welche Figuren der Server schickt und der Umgang mit Verbindungsabbrüchen und die Tile-Liste stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
 
 Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
 
@@ -24,6 +24,9 @@ Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „P
 | 14 | Wie der Server einen Abbruch merkt | **`PING` nach 5 s ohne eigene Zeile, nach 15 s Stille gilt der Client als weg** | Clients senden `MOVE` nur bei Änderungen, ein stehender Spieler schweigt. Ein stiller WLAN-Ausfall fällt TCP oft erst nach Minuten auf, und bei QL, PDP-11 und CP/M hält die Brücke die Verbindung, auch wenn der Rechner aus ist. Umgekehrt gilt für den Client: 10 s ohne ein Byte vom Server (der jeden Tick sendet) heißt Verbindung weg. |
 | 15 | Was mit der Figur passiert | **60 s halten, dann entfernen**; `BYE` entfernt sofort | Die Figur bleibt stehen und ist als abwesend markiert; kommt der Spieler rechtzeitig zurück, spielt er weiter. Wie „geschützt“ im Spiel aussieht, kommt mit den Regeln. Wer mit `BYE` geht, will gehen: kein Halten. |
 | 16 | Wie ein zurückkehrender Spieler erkannt wird | **Token aus `START`**, beim Wiederverbinden in `HELLO` zurückgeschickt | Name und Plattform sind nicht eindeutig (zwei `ATARIXL`). Der Client hält den Token im RAM; er geht nur verloren, wenn das Programm neu startet. Ein abgelaufener oder unbekannter Token heißt: neuer Spieler. |
+| 17 | Kacheln (Tile-Liste) | **0x00 Gras, 0x01 Zitadellenmauer, 0x02 Sumpf, 0x03 Wald, 0x04 Gebirge, 0x05 Mondtor, 0x06 Schrein, 0x08–0x0B Heimatboden der Häuser 1–4** (siehe [Tiles](#tiles)) | Die Gelände-Liste aus dem Konzeptpapier (Fassung 4, Abschnitt 3), ohne den Äther-Kern (Entscheidung 18) und um den Heimatboden ergänzt (Entscheidung 19). Tiefes Wasser aus dem Prototyp entfällt: das Gebirge sperrt schon, und jede Kachel kostet auf jeder Plattform ein eigenes Zeichen. 0x07 bleibt frei. |
+| 18 | Äther-Kern: Kachel oder Figur? | **Figur**, `FIGURES` Art 4 | Der Kern wird getragen und fällt bei 0 HP zu Boden. Als Figur wandert er mit seinem Träger, ohne dass sich Kartenzellen ändern. Sichtbar ist er wie jede Figur nur im eigenen Ausschnitt (Entscheidung 13); die Richtung zeigt der Kompass in der Statusleiste. Wird er getragen, hat er dieselbe Position wie der Träger. |
+| 19 | Woran erkennt man die eigene Zitadelle? | **Eigene Kachel „Heimatboden“ pro Haus** (0x08 + Haus − 1) | Die Clients zeichnen den Boden in der Hausfarbe (Atari rot, C64 blau, Apple grün, CPC/QL gelb), Terminals mit `:`. Abgeliefert ist der Kern, sobald sein Träger auf dem Heimatboden seines Hauses steht. Das Tor ist eine Lücke in der Mauer, keine eigene Kachel. |
 
 ## Karte
 
@@ -40,16 +43,24 @@ MAP <w> <h> <bytes>
 
 ### Tiles
 
-Die Liste ist **vorläufig**. Welche Tiles es gibt, hängt von den Regeln ab. Für jedes Tile legt die Spezifikation ein ASCII-Ersatzzeichen fest. Das benutzen die Terminals (PDP-11, CP/M), und jeder andere Client kann damit anfangen, bevor er eigene Grafik hat.
+Festgelegt in Entscheidung 17. Für jedes Tile legt die Spezifikation ein ASCII-Ersatzzeichen fest. Das benutzen die Terminals (PDP-11, CP/M), und jeder andere Client kann damit anfangen, bevor er eigene Grafik hat. Was ein Tile im Spiel bewirkt, entscheidet allein der Server; die Spalte „Wirkung“ ist hier nur zur Orientierung, die Regeln stehen im Konzeptpapier.
 
-| ID | Tile | ASCII-Ersatz |
-|---|---|---|
-| 0x00 | Boden | `.` |
-| 0x01 | Wand | `#` |
-| 0x02 | Wasser | `~` |
-| 0x03–0x7F | noch frei | |
+| ID | Tile | ASCII-Ersatz | Begehbar | Wirkung (Konzept, Abschnitt 3) |
+|---|---|---|---|---|
+| 0x00 | Gras / Ebene | `.` | ja | 1 Tick pro Feld |
+| 0x01 | Zitadellenmauer | `#` | nein | umgibt die 4 Heimatburgen, je ein Tor (Lücke) |
+| 0x02 | Sumpf | `~` | ja | 2 Ticks pro Feld |
+| 0x03 | Wald | `T` | ja | verbirgt Spieler (Fog-of-War) |
+| 0x04 | Gebirge | `^` | nein | formt Pässe und Engstellen |
+| 0x05 | Mondtor | `O` | ja | teleportiert zum aktiven Partner-Portal |
+| 0x06 | Schrein | `+` | ja | Segen des Architekten |
+| 0x07 | frei | | | |
+| 0x08–0x0B | Heimatboden Haus 1–4 | `:` | ja | Abgabeort für den Kern; Farbe des Hauses |
+| 0x0C–0x7F | frei | | | |
 
-Figuren (Spieler, Wächter) sind keine Tiles. Sie kommen in eigenen Spiel-Frames und werden über die Karte gezeichnet.
+Mondtore wechseln im Spiel ihre Position, und bei Doppel-Vollmond öffnet sich ein drittes Tor. Das sind Änderungen einzelner Kartenzellen (Spiel-Frame, noch festzulegen).
+
+Figuren (Spieler, Wächter, der Äther-Kern) sind keine Tiles. Sie kommen in eigenen Spiel-Frames und werden über die Karte gezeichnet.
 
 ## Verbindungsabbruch
 
@@ -118,10 +129,10 @@ Der Prototyp (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) 
 | `MOVE <U\|D\|L\|R\|N>` | Client → Server | nur bei Änderung; der Server bewegt die Figur einen Schritt pro Tick, solange nicht `N` |
 | `BYE` | Client → Server | Verbindung beenden |
 | `ERR FULL`, `ERR EXPECTED HELLO` | Server → Client | danach schließt der Server die Verbindung |
-| 0x10 `FIGURES` | Server → Client | die Figuren im Ausschnitt des Spielers (Entscheidung 13), je 4 Byte `[id][art][x][y]`; id 1–4 = Spieler, ab 5 Wächter; art 1 = Spieler, 2 = Wächter, 3 = Spieler abwesend |
+| 0x10 `FIGURES` | Server → Client | die Figuren im Ausschnitt des Spielers (Entscheidung 13), je 4 Byte `[id][art][x][y]`; id 1–4 = Spieler, ab 5 Wächter, danach der Kern; art 1 = Spieler, 2 = Wächter, 3 = Spieler abwesend, 4 = Äther-Kern (Entscheidung 18) |
 | 0x12 `MSG` | Server → Client | ASCII-Text, höchstens 38 Byte, für die Meldungszeilen |
 
-Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), keine Regeln (kein Kampf, keine HP), Wächter laufen zufällig.
+Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), Spieler n gehört zu Haus n und startet in dessen Zitadelle (Haus 1 Norden, 2 Süden, 3 Westen, 4 Osten), keine Regeln (kein Kampf, keine HP, der Kern liegt nur in der Mitte), Wächter laufen zufällig. Mauer und Gebirge sperren, Sumpf kostet 2 Ticks.
 
 ## Byte-Budget bei 9600 Baud
 
@@ -164,7 +175,6 @@ Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich 
 ## Noch offen
 
 - Regeldauern (z. B. Respawn nach 5 Ticks): in Ticks oder in Sekunden festlegen? In Ticks ändert sich ihre echte Dauer, wenn der Tick angepasst wird
-- Die endgültige Tile-Liste (hängt von den Regeln ab)
 - Die Spiel-Frames 0x10–0x7F im Einzelnen (hängen von den Regeln ab)
 - Eingabe-Befehle: Bewegung, Pakt `P`/`Y`/`N`, `X`, Funksprüche `1`–`4`, auf dem Joystick abgebildet
 - Brücke Seriell zu TCP für QL, PDP-11 und CP/M (läuft das in voller Länge über 9600 Baud?)

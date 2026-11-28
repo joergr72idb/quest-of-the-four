@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Quest of the Four - server prototype (Quest Protocol 1, see docs/protocol.md).
 
-Prototype only: one map, up to 4 players who can join and leave any time, a few wandering
-guardians, no rules yet (no combat, HP, runes, pacts). It is there to try out the protocol
-and the two viewport layouts in the clients.
+Prototype only: one map with the four citadels (decisions 17-19), up to 4 players who can join
+and leave any time (player n = house n, starts in its citadel), a few wandering guardians and the
+aether core lying in the middle. No rules yet (no combat, HP, runes, pacts, portals). It is there
+to try out the protocol and the clients.
 
     python3 server/quest_server.py                 TCP 6540, overview map in this terminal
     python3 server/quest_server.py --no-view       without the overview (log lines instead)
@@ -30,12 +31,16 @@ T_TEXT = 0xFF           # back to text lines
 KIND_PLAYER = 1
 KIND_GUARDIAN = 2
 KIND_AWAY = 3           # a player whose connection is gone, held for HOLD seconds (decision 15)
+KIND_CORE = 4           # the aether core (decision 18)
 
 SILENCE = 15            # seconds without a line from the client = gone (decision 14)
 HOLD = 60               # seconds a gone player's figure is held for a reconnect (decision 15)
 
-FLOOR, WALL, WATER = 0x00, 0x01, 0x02
-WALKABLE = {FLOOR}
+# tiles (decision 17)
+GRASS, WALL, SWAMP, FOREST, MOUNTAIN, MOONGATE, SHRINE = range(7)
+HOME = 0x08                                     # 0x08-0x0B: home floor of house 1-4 (decision 19)
+BLOCKING = {WALL, MOUNTAIN}
+SLOW = {SWAMP: 2}                               # ticks per cell
 
 MAX_PLAYERS = 4
 GUARDIANS = 8
@@ -52,37 +57,75 @@ def frame(ftype, payload=b""):
 # ---- the map ------------------------------------------------------------------------------
 
 def make_map(w, h, rng):
-    """Border wall, a few rooms with doorways, a lake and some loose wall pieces."""
-    m = [[FLOOR] * w for _ in range(h)]
-    for x in range(w):
-        m[0][x] = m[h - 1][x] = WALL
-    for y in range(h):
-        m[y][0] = m[y][w - 1] = WALL
+    """Grass with forests and mountain ridges, a swamp in the middle, the four citadels in the
+    north, south, west and east (house 1-4, gate facing the middle), two moon gates, shrines.
+    Returns the map and the spawn of each house (just inside its gate)."""
+    m = [[GRASS] * w for _ in range(h)]
+    cx, cy = w // 2, h // 2
 
-    for _ in range(9):                                  # rooms
-        rw, rh = rng.randint(6, min(12, w - 8)), rng.randint(5, min(9, h - 8))   # fits from 16x16
-        rx, ry = rng.randint(3, w - rw - 4), rng.randint(3, h - rh - 4)
-        for x in range(rx, rx + rw):
-            m[ry][x] = m[ry + rh - 1][x] = WALL
-        for y in range(ry, ry + rh):
-            m[y][rx] = m[y][rx + rw - 1] = WALL
-        for _ in range(2):                              # doorways
-            if rng.random() < 0.5:
-                m[rng.choice((ry, ry + rh - 1))][rng.randint(rx + 1, rx + rw - 2)] = FLOOR
-            else:
-                m[rng.randint(ry + 1, ry + rh - 2)][rng.choice((rx, rx + rw - 1))] = FLOOR
+    def blob(tile, x0, y0, rx, ry):
+        for y in range(max(1, y0 - ry - 1), min(h - 1, y0 + ry + 2)):
+            for x in range(max(1, x0 - rx - 1), min(w - 1, x0 + rx + 2)):
+                if ((x - x0) / max(rx, 0.5)) ** 2 + ((y - y0) / max(ry, 0.5)) ** 2 < 1.0 + rng.random() * 0.3:
+                    m[y][x] = tile
 
-    cx, cy = w // 2 + rng.randint(-6, 6), h // 2 + rng.randint(-6, 6)
-    for y in range(h):                                  # lake
-        for x in range(w):
-            if 1 < x < w - 2 and 1 < y < h - 2:
-                if ((x - cx) / 7.0) ** 2 + ((y - cy) / 4.5) ** 2 < 1.0 + rng.random() * 0.15:
-                    m[y][x] = WATER
-
-    for _ in range(25):                                 # loose wall pieces
+    for _ in range(max(2, w * h // 300)):               # forests
+        blob(FOREST, rng.randint(2, w - 3), rng.randint(2, h - 3), rng.randint(1, 4), rng.randint(1, 3))
+    for _ in range(max(2, w * h // 250)):               # mountain ridges: short random walks
         x, y = rng.randint(2, w - 3), rng.randint(2, h - 3)
-        m[y][x] = WALL
-    return m
+        dx, dy = rng.choice(((1, 0), (0, 1), (1, 1), (1, -1)))
+        for _ in range(rng.randint(3, max(4, w // 4))):
+            if 0 < x < w - 1 and 0 < y < h - 1:
+                m[y][x] = MOUNTAIN
+            x, y = x + dx + rng.randint(-1, 1) * (dy != 0), y + dy + rng.randint(-1, 1) * (dx != 0)
+    blob(SWAMP, cx, cy, max(2, w // 9), max(2, h // 9))  # the swamp around the core
+    for x in range(w):                                   # border: mountains
+        m[0][x] = m[h - 1][x] = MOUNTAIN
+    for y in range(h):
+        m[y][0] = m[y][w - 1] = MOUNTAIN
+
+    # citadels: house 1 north, 2 south, 3 west, 4 east; outer size cw x ch, gate towards the middle
+    cw, ch = max(5, min(9, w // 6)), max(5, min(7, h // 8))
+    cw += cw % 2 == 0
+    spots = [(cx - cw // 2, 2), (cx - cw // 2, h - 2 - ch), (2, cy - ch // 2), (w - 2 - cw, cy - ch // 2)]
+    gates = []
+    for house, (x0, y0) in enumerate(spots, 1):
+        for y in range(y0 - 1, y0 + ch + 1):             # clear a ring of grass around it
+            for x in range(x0 - 1, x0 + cw + 1):
+                if 0 < x < w - 1 and 0 < y < h - 1:
+                    m[y][x] = GRASS
+        for y in range(y0, y0 + ch):
+            for x in range(x0, x0 + cw):
+                edge = x in (x0, x0 + cw - 1) or y in (y0, y0 + ch - 1)
+                m[y][x] = WALL if edge else HOME + house - 1
+        gx, gy = {1: (x0 + cw // 2, y0 + ch - 1), 2: (x0 + cw // 2, y0),
+                  3: (x0 + cw - 1, y0 + ch // 2), 4: (x0, y0 + ch // 2)}[house]
+        m[gy][gx] = GRASS                                # the gate: a gap in the wall
+        sx, sy = {1: (0, -1), 2: (0, 1), 3: (-1, 0), 4: (1, 0)}[house]
+        gates.append((gx + sx, gy + sy))                 # the spawn: just inside the gate
+
+        # a path from the gate to the middle, so no mountain cuts a house off
+        x, y = gx, gy
+        while (x, y) != (cx, cy):
+            if m[y][x] in BLOCKING and not (x0 <= x < x0 + cw and y0 <= y < y0 + ch):
+                m[y][x] = GRASS
+            if abs(cx - x) > abs(cy - y):
+                x += 1 if cx > x else -1
+            else:
+                y += 1 if cy > y else -1
+
+    def free_cell():
+        while True:
+            x, y = rng.randint(2, w - 3), rng.randint(2, h - 3)
+            if m[y][x] in (GRASS, FOREST) and abs(x - cx) + abs(y - cy) > 4:
+                return x, y
+
+    for tile, n in ((MOONGATE, 2), (SHRINE, max(2, w * h // 1000))):
+        for _ in range(n):
+            x, y = free_cell()
+            m[y][x] = tile
+    m[cy][cx] = SWAMP
+    return m, gates
 
 
 # ---- game state ---------------------------------------------------------------------------
@@ -99,6 +142,7 @@ class Player:
         self.token = secrets.token_hex(4).upper()      # for the reconnect (decision 16)
         self.away_since = None
         self.dir = "N"
+        self.waited = 0                                 # ticks spent on a slow cell (swamp)
         self.msgs = []
         self.lines_this_tick = 0
 
@@ -107,18 +151,18 @@ class Game:
     def __init__(self, w, h, tick_ms, seed):
         self.rng = random.Random(seed)
         self.w, self.h, self.tick_ms = w, h, tick_ms
-        self.map = make_map(w, h, self.rng)
+        self.map, gates = make_map(w, h, self.rng)
         self.map_bytes = bytes(c for row in self.map for c in row)
         self.players = {}                               # slot -> Player
         self.guardians = []
         self.counter = 0
         self.log = []
         self.echo = False                               # print log lines (no overview)
-        corners = [(2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3)]
-        self.spawns = [self.free_near(x, y) for x, y in corners]
+        self.spawns = gates                             # player n starts in the citadel of house n
         for i in range(GUARDIANS):
             x, y = self.random_free()
             self.guardians.append(Figure(MAX_PLAYERS + 1 + i, KIND_GUARDIAN, x, y))
+        self.core = Figure(MAX_PLAYERS + GUARDIANS + 1, KIND_CORE, w // 2, h // 2)
 
     def note(self, text):
         line = time.strftime("%H:%M:%S ") + text
@@ -128,7 +172,7 @@ class Game:
             print(line, flush=True)
 
     def walkable(self, x, y):
-        return 0 <= x < self.w and 0 <= y < self.h and self.map[y][x] in WALKABLE
+        return 0 <= x < self.w and 0 <= y < self.h and self.map[y][x] not in BLOCKING
 
     def occupied(self, x, y):
         figs = [p.fig for p in self.players.values()] + self.guardians
@@ -145,7 +189,7 @@ class Game:
     def random_free(self):
         while True:
             x, y = self.rng.randint(1, self.w - 2), self.rng.randint(1, self.h - 2)
-            if self.walkable(x, y) and not self.occupied(x, y):
+            if self.walkable(x, y) and not self.occupied(x, y) and self.map[y][x] < HOME:
                 return x, y
 
     def join(self, name, platform, writer):
@@ -203,7 +247,11 @@ class Game:
             dx, dy = DIRS[p.dir]
             nx, ny = p.fig.x + dx, p.fig.y + dy
             if (dx or dy) and self.walkable(nx, ny) and not self.occupied(nx, ny):
-                p.fig.x, p.fig.y = nx, ny
+                p.waited += 1
+                if p.waited >= SLOW.get(self.map[ny][nx], 1):    # swamp: 2 ticks per cell
+                    p.fig.x, p.fig.y, p.waited = nx, ny, 0
+            else:
+                p.waited = 0
             p.lines_this_tick = 0
         if self.counter % 2 == 0:                       # guardians: half speed, random walk
             for g in self.guardians:
@@ -215,7 +263,7 @@ class Game:
 
     def viewport(self, p):
         """The player's 20x17 viewport, same rules as the clients (decisions 10 and 12):
-        player in cell 10, row 5, the viewport stops at the map edge."""
+        player in cell 10, row 8, the viewport stops at the map edge."""
         ox = min(max(p.fig.x - VIEW_PX, 0), max(self.w - VIEW_W, 0))
         oy = min(max(p.fig.y - VIEW_PY, 0), max(self.h - VIEW_H, 0))
         return ox, oy
@@ -223,7 +271,7 @@ class Game:
     def tick_bytes(self, p):
         # only the figures in this player's viewport (decision 13): no radar for modified clients
         ox, oy = self.viewport(p)
-        figs = [f for f in [q.fig for q in self.players.values()] + self.guardians
+        figs = [f for f in [q.fig for q in self.players.values()] + self.guardians + [self.core]
                 if ox <= f.x < ox + VIEW_W and oy <= f.y < oy + VIEW_H]
         out = frame(T_FIGURES, b"".join(bytes([f.id, f.kind, f.x, f.y]) for f in figs))
         for m in p.msgs:
@@ -234,8 +282,12 @@ class Game:
 
 # ---- the overview in the terminal ---------------------------------------------------------
 
-TILE_RGB = {FLOOR: (40, 40, 48), WALL: (170, 170, 170), WATER: (30, 70, 200)}
-PLAYER_RGB = {1: (230, 60, 60), 2: (60, 210, 60), 3: (240, 210, 40), 4: (60, 200, 230)}
+# house colours from the concept paper: Atari red, C64 blue, Apple green, CPC/QL yellow
+PLAYER_RGB = {1: (230, 60, 60), 2: (70, 120, 240), 3: (60, 200, 60), 4: (240, 210, 40)}
+TILE_RGB = {GRASS: (34, 52, 30), WALL: (170, 170, 170), SWAMP: (40, 80, 90), FOREST: (20, 100, 30),
+            MOUNTAIN: (120, 95, 70), MOONGATE: (200, 200, 255), SHRINE: (255, 255, 255)}
+TILE_RGB.update({HOME + i: tuple(v // 3 for v in PLAYER_RGB[i + 1]) for i in range(4)})
+CORE_RGB = (255, 140, 0)
 GUARD_RGB = (200, 60, 200)
 
 
@@ -247,6 +299,7 @@ def render(game, port):
             colour[x, y] = TILE_RGB.get(game.map[y][x], (255, 0, 0))
     for g in game.guardians:
         colour[g.x, g.y] = GUARD_RGB
+    colour[game.core.x, game.core.y] = CORE_RGB
     for p in game.players.values():
         c = PLAYER_RGB[p.slot]
         colour[p.fig.x, p.fig.y] = c if p.away_since is None else tuple(v // 3 for v in c)
@@ -301,7 +354,9 @@ WEB_PAGE = r"""<!doctype html>
 <h2>Players (frame = what the client sees: 20&times;17)</h2><div id="players"></div>
 <h2>Log</h2><div id="log"></div></aside></main>
 <script>
-const TILE = ["#282830", "#aaaaaa", "#1e46c8"], PL = {1:"#e63c3c", 2:"#3cd23c", 3:"#f0d228", 4:"#3cc8e6"};
+const PL = {1:"#e63c3c", 2:"#4678f0", 3:"#3cc83c", 4:"#f0d228"};   // house colours
+const TILE = ["#22341e", "#aaaaaa", "#28505a", "#14641e", "#785f46", "#c8c8ff", "#ffffff", null,
+              "#4d1414", "#182850", "#144314", "#504610"];
 const c = document.getElementById("c"), g = c.getContext("2d");
 let map = null, W = 0, H = 0, S = 10;
 async function loadMap() {
@@ -313,6 +368,10 @@ function draw(st) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     g.fillStyle = TILE[map.charCodeAt(y * W + x) - 48] || "#f00"; g.fillRect(x * S, y * S, S, S);
   }
+  const k = st.core;
+  g.fillStyle = "#ff8c00"; g.beginPath();
+  g.moveTo(k.x * S + S / 2, k.y * S); g.lineTo(k.x * S + S, k.y * S + S / 2);
+  g.lineTo(k.x * S + S / 2, k.y * S + S); g.lineTo(k.x * S, k.y * S + S / 2); g.fill();
   for (const f of st.guardians) {
     g.fillStyle = "#c83cc8"; g.beginPath(); g.arc(f.x * S + S / 2, f.y * S + S / 2, S / 2 - 1, 0, 7); g.fill();
   }
@@ -352,6 +411,7 @@ def web_state(game, port):
     return {
         "port": port, "tick": game.tick_ms, "counter": game.counter,
         "guardians": [{"x": f.x, "y": f.y} for f in game.guardians],
+        "core": {"x": game.core.x, "y": game.core.y},
         "players": [{"slot": p.slot, "name": p.name, "platform": p.platform, "x": p.fig.x, "y": p.fig.y,
                      "dir": p.dir, "view": list(game.viewport(p)),
                      "away": None if p.away_since is None else int(now - p.away_since)}
@@ -479,7 +539,7 @@ async def main():
     ap = argparse.ArgumentParser(description="Quest of the Four - server prototype")
     ap.add_argument("--port", type=int, default=6540)
     ap.add_argument("--tick", type=int, default=250, help="tick length in ms")
-    ap.add_argument("--size", type=int, default=64, help="map width and height (16-64)")
+    ap.add_argument("--size", type=int, default=64, help="map width and height (20-64; below 20 the four citadels do not fit)")
     ap.add_argument("--seed", type=int, default=4)
     ap.add_argument("--no-view", action="store_true", help="no overview map, log lines instead")
     ap.add_argument("--silence", type=int, default=SILENCE, help="seconds without a line = gone")
@@ -487,7 +547,7 @@ async def main():
     ap.add_argument("--web", type=int, default=8541, help="spectator page in the browser (0 = off)")
     ap.add_argument("--web-host", default="127.0.0.1", help="address for the spectator page")
     a = ap.parse_args()
-    size = max(16, min(64, a.size))
+    size = max(20, min(64, a.size))
     view = not a.no_view and sys.stdout.isatty()
     if view:
         cols, rows = shutil.get_terminal_size()

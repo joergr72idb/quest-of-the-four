@@ -8,13 +8,13 @@ Status: Konzeptphase. Ein erster Prototyp von Server und Atari-Client läuft (20
 
 | Server-Übersicht | Atari XL, Ausschnitt 20×17, 2 Zeichen pro Zelle |
 |---|---|
-| ![Server](docs/screenshots/server-view.png) | ![Atari XL](docs/screenshots/atari-20x17.png) |
+| ![Server](docs/screenshots/server-view.png) | ![Atari XL](docs/screenshots/atari-tiles.png) |
 
 Zuschauerseite im Browser (die Rahmen zeigen, was jeder Client sieht):
 
 ![Zuschauerseite](docs/screenshots/spectator-web.png)
 
-- `server/quest_server.py`: Server-Prototyp, nur Python-Standardbibliothek. TCP 6540, 250-ms-Tick, 64×64-Karte, bis zu 4 Spieler, 8 Wächter. Zeigt im Terminal die ganze Karte mit allen Figuren (`--no-view` für Logzeilen) und im Browser eine Zuschauerseite auf http://127.0.0.1:8541/ mit den Ausschnitten aller Spieler (`--web 0` schaltet sie ab, `--web-host 0.0.0.0` macht sie im LAN erreichbar; der Port ist vorläufig). WebSocket (8540) fehlt noch.
+- `server/quest_server.py`: Server-Prototyp, nur Python-Standardbibliothek. TCP 6540, 250-ms-Tick, 64×64-Karte mit den Kacheln aus Entscheidung 17 (vier Zitadellen im Norden, Süden, Westen und Osten, Sumpf mit dem Äther-Kern in der Mitte, Wald, Gebirge, Mondtore, Schreine), bis zu 4 Spieler (Spieler n = Haus n, Start in dessen Zitadelle), 8 Wächter. Noch ohne Regeln. Zeigt im Terminal die ganze Karte mit allen Figuren (`--no-view` für Logzeilen) und im Browser eine Zuschauerseite auf http://127.0.0.1:8541/ mit den Ausschnitten aller Spieler (`--web 0` schaltet sie ab, `--web-host 0.0.0.0` macht sie im LAN erreichbar; der Port ist vorläufig). WebSocket (8540) fehlt noch.
 - `clients/atari/`: Atari-XL-Client, gebaut mit dem Atari-Kit, 2 Zeichen pro Zelle. Siehe [clients/atari/README.md](clients/atari/README.md).
 - `tools/quest_bot.py`: Test-Client in Python. `--bots 3` lässt drei Figuren herumlaufen, `--flaky 45` lässt die erste alle 45 s die Verbindung verlieren und mit ihrem Token zurückkommen, `--check --ticks 20` prüft das Protokoll, `--test-disconnect` den Umgang mit Abbrüchen (Server dafür mit `--silence 3 --hold 5` starten).
 

@@ -41,29 +41,57 @@
 #define T_MSG     0x12
 #define T_TEXT    0xFF
 
-/* tiles (docs/protocol.md, provisional list) */
-#define TILE_FLOOR 0x00
-#define TILE_WALL  0x01
-#define TILE_WATER 0x02
+/* tiles (docs/protocol.md, decision 17) */
+#define TILE_GRASS    0x00
+#define TILE_WALL     0x01
+#define TILE_SWAMP    0x02
+#define TILE_FOREST   0x03
+#define TILE_MOUNTAIN 0x04
+#define TILE_MOONGATE 0x05
+#define TILE_SHRINE   0x06
+#define TILE_HOME     0x08      /* 0x08-0x0B: home floor of house 1-4 (decision 19) */
 
-/* our own characters: internal codes 0x40-0x47 (ATASCII's control graphics, never printed) */
-#define G_FLOOR   0x40
+/* figure kinds */
+#define K_PLAYER   1
+#define K_GUARDIAN 2
+#define K_AWAY     3
+#define K_CORE     4            /* the aether core (decision 18) */
+
+/* our own characters: internal codes 0x40-0x4D (ATASCII's control graphics, never printed;
+   the divider in row 21 uses 0x52, which stays as it is) */
+#define G_GRASS   0x40
 #define G_WALL    0x41
-#define G_WATER   0x42
+#define G_SWAMP   0x42
 #define G_PLAYER  0x43
 #define G_GUARD_L 0x44
 #define G_GUARD_R 0x45
+#define G_FOREST  0x46
+#define G_MOUNT   0x47
+#define G_GATE_L  0x48
+#define G_GATE_R  0x49
+#define G_SHRINE  0x4A
+#define G_HOME    0x4B
+#define G_CORE_L  0x4C
+#define G_CORE_R  0x4D
 #define G_UNKNOWN 0x1F          /* '?' */
 #define INV       0x80
 
-#define NGLYPHS   6
+#define NGLYPHS   14
 static const unsigned char glyphs[NGLYPHS][8] = {
-    { 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00 },     /* floor: one dot */
-    { 0xFF, 0x11, 0x11, 0x11, 0xFF, 0x88, 0x88, 0x88 },     /* wall: bricks */
-    { 0x00, 0x32, 0x4C, 0x00, 0x00, 0x32, 0x4C, 0x00 },     /* water: waves */
+    { 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00 },     /* grass: one dot */
+    { 0xFF, 0x11, 0x11, 0x11, 0xFF, 0x88, 0x88, 0x88 },     /* citadel wall: bricks */
+    { 0x00, 0x32, 0x4C, 0x00, 0x00, 0x32, 0x4C, 0x00 },     /* swamp: waves */
     { 0x18, 0x18, 0x7E, 0x18, 0x18, 0x24, 0x42, 0x00 },     /* player */
     { 0x03, 0x0F, 0x19, 0x3F, 0x3F, 0x3F, 0x2A, 0x00 },     /* guardian, left half */
     { 0xC0, 0xF0, 0x98, 0xFC, 0xFC, 0xFC, 0xA8, 0x00 },     /* guardian, right half */
+    { 0x10, 0x38, 0x7C, 0x38, 0x7C, 0xFE, 0x10, 0x10 },     /* forest: a fir */
+    { 0x00, 0x08, 0x1C, 0x36, 0x6B, 0xDD, 0xFF, 0x00 },     /* mountain */
+    { 0x07, 0x18, 0x20, 0x40, 0x40, 0x20, 0x18, 0x07 },     /* moon gate, left half */
+    { 0xE0, 0x18, 0x04, 0x02, 0x02, 0x04, 0x18, 0xE0 },     /* moon gate, right half */
+    { 0x18, 0x18, 0x7E, 0x7E, 0x18, 0x18, 0x18, 0x00 },     /* shrine: a cross */
+    { 0x00, 0x44, 0x00, 0x11, 0x00, 0x44, 0x00, 0x11 },     /* home floor: fine dots */
+    { 0x01, 0x03, 0x07, 0x0F, 0x0F, 0x07, 0x03, 0x01 },     /* core, left half */
+    { 0x80, 0xC0, 0xE0, 0xF0, 0xF0, 0xE0, 0xC0, 0x80 },     /* core, right half */
 };
 
 static char host[40] = SERVER_HOST;
@@ -200,7 +228,7 @@ static void setup_font(void)
 
     memcpy(font, (void *)0xE000, 1024);                 /* the ROM font */
     for (i = 0; i < NGLYPHS; ++i)
-        memcpy(font + (G_FLOOR + i) * 8, glyphs[i], 8);
+        memcpy(font + (G_GRASS + i) * 8, glyphs[i], 8);
     OS.chbas = (unsigned)font >> 8;
 }
 
@@ -222,20 +250,34 @@ static void message(const char *s)
     put_str(23, 0, s);
 }
 
-static unsigned char tile_glyph(unsigned char t)
+/* the two characters of a map cell */
+static unsigned char cell_l, cell_r;
+
+static void tile_glyphs(unsigned char t)
 {
+    cell_r = 0;
     switch (t) {
-    case TILE_FLOOR: return G_FLOOR;
-    case TILE_WALL:  return G_WALL;
-    case TILE_WATER: return G_WATER;
+    case TILE_GRASS:    cell_l = G_GRASS;  break;
+    case TILE_WALL:     cell_l = G_WALL;   break;
+    case TILE_SWAMP:    cell_l = G_SWAMP;  break;
+    case TILE_FOREST:   cell_l = G_FOREST; break;
+    case TILE_MOUNTAIN: cell_l = G_MOUNT;  break;
+    case TILE_MOONGATE: cell_l = G_GATE_L; cell_r = G_GATE_R; break;
+    case TILE_SHRINE:   cell_l = G_SHRINE; break;
+    default:
+        if (t >= TILE_HOME && t < TILE_HOME + 4)       /* own house inverse: mono screen, no colours */
+            cell_l = t - TILE_HOME + 1 == me ? G_HOME | INV : G_HOME;
+        else
+            cell_l = G_UNKNOWN;
     }
-    return G_UNKNOWN;
+    if (!cell_r)
+        cell_r = cell_l;
 }
 
 static void draw(void)
 {
     static unsigned char row[40];
-    unsigned char ox, oy, vx, vy, y, i, g;
+    unsigned char ox, oy, vx, vy, y, i, g, pass;
     unsigned char *p, *m;
     unsigned char px = 0, py = 0;
 
@@ -259,21 +301,28 @@ static void draw(void)
             m = map + y * mw + ox;
             p = row;
             for (vx = 0; vx < VIEW_W && ox + vx < mw; ++vx) {
-                g = tile_glyph(*m++);                   /* two characters per cell */
-                *p++ = g;
-                *p++ = g;
+                tile_glyphs(*m++);                      /* two characters per cell */
+                *p++ = cell_l;
+                *p++ = cell_r;
             }
-            for (i = 0; i < nfig; ++i) {                /* figures over the map */
+            /* figures over the map; the core first, so a carrier stands on top of it */
+            for (pass = 0; pass < 2; ++pass)
+            for (i = 0; i < nfig; ++i) {
                 if (fig_y[i] != y || fig_x[i] < ox || fig_x[i] >= ox + VIEW_W)
                     continue;
+                if ((fig_kind[i] == K_CORE) != (pass == 0))
+                    continue;
                 p = row + (fig_x[i] - ox) * 2;
-                if (fig_kind[i] == 1) {                 /* player: figure + number, own one inverse */
+                if (fig_kind[i] == K_PLAYER) {          /* player: figure + number, own one inverse */
                     g = fig_id[i] == me ? INV : 0;
                     p[0] = G_PLAYER | g;
                     p[1] = internal('0' + fig_id[i]) | g;
-                } else if (fig_kind[i] == 3) {          /* player away (decision 15): number + z */
+                } else if (fig_kind[i] == K_AWAY) {     /* player away (decision 15): number + z */
                     p[0] = internal('0' + fig_id[i]);
                     p[1] = internal('z');
+                } else if (fig_kind[i] == K_CORE) {
+                    p[0] = G_CORE_L;
+                    p[1] = G_CORE_R;
                 } else {
                     p[0] = G_GUARD_L;
                     p[1] = G_GUARD_R;
