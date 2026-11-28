@@ -1,6 +1,6 @@
 # Quest Protocol 1
 
-Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports und der Aufbau der Binär-Frames stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
+Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames und das Kartenformat stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
 
 Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
 
@@ -15,6 +15,34 @@ Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „P
 | 5 | Tick-Länge | **250 ms als Vorgabe, der Server nennt sie in `START`** | In `retro-game-battle` gemessen: alle vier TCP-Clients halten 250 ms. Bei 9600 Baud bleiben etwa 240 Byte pro Tick, gebraucht werden etwa 110. Weil die Clients den Wert aus `START` lesen und nicht fest einbauen, lässt er sich später erhöhen, falls QL, PDP-11 oder CP/M nicht mithalten. |
 | 6 | Ports | **TCP 6540** für die Retro-Clients, **8540** für WebSocket. Beide auf dem Server einstellbar; die Clients haben 6540 als Vorgabe, die sich ändern lässt | 6502 ist schon dreifach belegt (`retro-game-battle`, Retro Tron Battle, Blues BBS), 6503–6520, 6602, 8000/8001, 8080, 8765 und 9997/9998 von Tests und Emulatoren. 6540/8540 ist in keinem unserer Projekte belegt, damit kann Quest auf demselben Rechner laufen wie die anderen, etwa auf der Messe. |
 | 7 | Binär-Frames | **Kopf `[typ][länge]`, Little-Endian, keine Prüfsumme, `TICK`-Frame am Ende jedes Ticks** | Siehe [Aufbau der Binär-Frames](#aufbau-der-binär-frames). |
+| 8 | Kartengröße | **Höchstens 64×64, Breite und Höhe stehen in der `MAP`-Zeile** | 4 KB passen in jedem Client neben fujinet-lib bzw. die M4-Lib und sind bei 9600 Baud in etwa 4 s übertragen. Kleinere Karten gehen ohne Änderung an den Clients. |
+| 9 | Inhalt einer Kartenzelle | **Tile-ID, jeder Client wählt Zeichen und Farbe selbst** | Gemeinsam ist allen sieben Plattformen nur druckbares ASCII. Mit Tile-IDs nutzen C64, Atari und CPC eigene Zeichensätze, der Apple IIe MouseText und die Terminals ein ASCII-Ersatzzeichen aus dieser Spezifikation. |
+
+## Karte
+
+```
+MAP <w> <h> <bytes>
+```
+
+- `w` und `h` sind 1 bis 64. `bytes` ist immer `w × h`; stimmt das nicht, bricht der Client ab.
+- Direkt nach dem Zeilenende folgen `bytes` Byte Kartendaten, zeilenweise von links oben: Byte `y × w + x` ist die Zelle (x, y), x und y zählen ab 0.
+- Jedes Byte ist eine **Tile-ID**, kein Zeichen. Wie ein Tile aussieht, entscheidet der Client.
+- Bit 7 ist reserviert und in v1 immer 0. Damit bleiben 128 Tile-IDs.
+- Kennt ein Client eine Tile-ID nicht, zeigt er `?`.
+- Ändert sich im Spiel eine Zelle, kommt dieselbe Tile-ID in einem Spiel-Frame.
+
+### Tiles
+
+Die Liste ist **vorläufig**. Welche Tiles es gibt, hängt von den Regeln ab. Für jedes Tile legt die Spezifikation ein ASCII-Ersatzzeichen fest. Das benutzen die Terminals (PDP-11, CP/M), und jeder andere Client kann damit anfangen, bevor er eigene Grafik hat.
+
+| ID | Tile | ASCII-Ersatz |
+|---|---|---|
+| 0x00 | Boden | `.` |
+| 0x01 | Wand | `#` |
+| 0x02 | Wasser | `~` |
+| 0x03–0x7F | noch frei | |
+
+Figuren (Spieler, Wächter) sind keine Tiles. Sie kommen in eigenen Spiel-Frames und werden über die Karte gezeichnet.
 
 ## Aufbau der Binär-Frames
 
@@ -57,7 +85,7 @@ Jeder Frame hat einen Kopf aus zwei Byte, danach folgen die Nutzdaten:
 
 | Übertragung | Größe (Annahme) | Dauer bei 9600 Baud |
 |---|---|---|
-| Karte einmal pro Match, 64×64 Zellen à 1 Byte | 4096 Byte | etwa 4,3 s, einmalig vor `START` |
+| Karte einmal pro Match, höchstens 64×64 Zellen à 1 Byte | höchstens 4096 Byte | höchstens etwa 4,3 s, einmalig vor `START` |
 | Figuren pro Tick: 4 Spieler + 8 Wächter à 4 Byte | 48 Byte | etwa 50 ms |
 | Statusleiste und Meldungen, nur bei Änderung | unter 60 Byte | etwa 60 ms |
 | Frame-Köpfe (2 Byte pro Frame) und `TICK` (3 Byte) | etwa 10 Byte | etwa 10 ms |
@@ -74,7 +102,7 @@ Client -> Server, TCP 6540 (Textzeilen, mit CR oder LF abgeschlossen):
 
 Server -> Client (Textzeilen):
     WAIT ...                                    Lobby, bis 4 Plätze besetzt sind
-    MAP <w> <h> <bytes>                         danach folgen <bytes> Byte Karte, roh
+    MAP <w> <h> <bytes>                         danach folgen <bytes> Byte Tile-IDs, siehe Karte
     START <tick-ms> ...                         Tick-Länge in ms (Vorgabe 250); ab hier Binär-Frames
 
 Server -> Client (binär, nach START):
@@ -92,7 +120,8 @@ Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich 
 ## Noch offen
 
 - Regeldauern (z. B. Respawn nach 5 Ticks): in Ticks oder in Sekunden festlegen? In Ticks ändert sich ihre echte Dauer, wenn der Tick angepasst wird
-- Kartengröße und Zeichensatz der Kartenzellen (gemeinsamer Nenner aller Plattformen)
+- Größe des sichtbaren Ausschnitts (20×11 oder 11×11, hängt vom Bildschirm-Layout im Konzeptpapier ab)
+- Die endgültige Tile-Liste (hängt von den Regeln ab)
 - Die Spiel-Frames 0x10–0x7F im Einzelnen (hängen von den Regeln ab)
 - Eingabe-Befehle: Bewegung, Pakt `P`/`Y`/`N`, `X`, Funksprüche `1`–`4`, auf dem Joystick abgebildet
 - Was bei einem Verbindungsabbruch passiert (Reconnect, Platz an eine KI geben)
