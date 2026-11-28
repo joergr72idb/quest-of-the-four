@@ -7,6 +7,7 @@ Status: Konzeptphase, noch kein Code.
 ## Dokumente
 
 - [docs/konzept-check-2026-11-26.md](docs/konzept-check-2026-11-26.md): Konzept-Check gegen die GitHub-Basis (Quelle: Claude-Doc https://claude.ai/artifact/11uxuv8fNUb7JCU2iPndGG)
+- [docs/protocol.md](docs/protocol.md): Quest Protocol 1, Entwurf mit den Grundsatzentscheidungen vom 2026-11-28
 - Konzeptpapier: fehlt noch, lag nur im claude.ai-Chat „Quest of Four“
 
 ## Toolchains für die Clients

@@ -66,7 +66,7 @@ Weitere Punkte:
 
 ## Nächste Schritte und Prüfgrenzen
 
-- [ ] Protokoll festlegen: neues Protocol 2 oder Erweiterung von `docs/protocol.md`
+- [x] Protokoll festlegen: neues Protocol 2 oder Erweiterung von `docs/protocol.md` (entschieden 2026-11-28: eigenes „Quest Protocol 1“, siehe [protocol.md](protocol.md))
 - [ ] Tick-Länge sowie Kampf-, HP-, Respawn- und Runen-Regeln im Konzept wiederherstellen
 - [ ] Kartenausschnitt und Scrolling so festlegen, dass 9600 Baud tragfähig sind
 - [ ] Repo-Struktur entscheiden: eigenes Repo mit Subtree-Einbindung der Devkits
