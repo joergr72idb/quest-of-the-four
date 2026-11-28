@@ -5,7 +5,7 @@
 #   make                              quest.xex for the server 127.0.0.1:6540 (the emulator on this machine)
 #   make SERVER=192.168.17.138        for a real Atari: the server's LAN address
 #   make run                          the kit's FujiNet-PC boots quest.xex, atari800 (joystick = cursor keys + Space)
-#   make shot KEYS='wait 400; joy right 50; key V'   headless run in the kit, last frame -> build/shot.png
+#   make shot KEYS='wait 500; joy right 50'   headless run in the kit, last frame -> build/shot.png
 #   make run NETSIO_PORT=9996 WEB_PORT=8002   other ports (default 9997/8000, as in the kit)
 #   make config                       the kit's FujiNet-PC back to its CONFIG menu at boot
 #

@@ -4,16 +4,12 @@ C with cc65 + fujinet-lib, built with the Atari kit (`devkits/development-kit-at
 
 - Loads the map once (up to 64×64 tile IDs, 4 KB), scrolls the 20×11 viewport itself, redraws once per `TICK` frame.
 - Own characters for floor, wall, water, player and guardian (copied ROM font, `CHBAS`).
-- **V** switches between the two layouts:
-  - layout 1: one character per cell, 20 columns in the middle;
-  - layout 2: two characters per cell, the full 40 columns.
+- Each cell is two characters wide, so the viewport fills the 40 columns (decision 11 in [`docs/protocol.md`](../../docs/protocol.md); one character per cell was tried and dropped).
 - Joystick 1 or CTRL+arrow keys move; **Q** quits. Your own figure is shown inverse.
 
-| Layout 2 (2 characters per cell) | Layout 1 (1 character per cell) |
-|---|---|
-| ![Layout 2](../../docs/screenshots/atari-layout2.png) | ![Layout 1](../../docs/screenshots/atari-layout1.png) |
+![The client by the lake](../../docs/screenshots/atari-layout2.png)
 
-Both at the same spot by the lake, in atari800 + FujiNet-PC, against the server prototype with two test bots.
+In atari800 + FujiNet-PC, against the server prototype with two test bots.
 
 ## Build and run
 
@@ -24,7 +20,7 @@ python3 server/quest_server.py            # from the repo root, in its own termi
 cd clients/atari
 make                                      # quest.xex for 127.0.0.1:6540
 make run                                  # FujiNet-PC boots quest.xex in atari800 (joystick = cursor keys + Space)
-make shot KEYS='wait 500; joy up 200; key V; wait 100'   # headless, last frame -> build/shot.png
+make shot KEYS='wait 500; joy up 200; wait 100'   # headless, last frame -> build/shot.png
 make SERVER=192.168.17.138                # for a real Atari: the server's LAN address
 ```
 

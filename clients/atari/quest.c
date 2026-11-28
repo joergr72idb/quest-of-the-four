@@ -4,10 +4,8 @@
  * lines, then binary frames [type][len][payload] until TEXT. The map stays in RAM; the client
  * scrolls its 20x11 viewport itself and redraws once per TICK frame.
  *
- * Two layouts to compare, V switches:
- *   1 = one character per cell (20 columns, centred)
- *   2 = two characters per cell (the full 40 columns)
- * Joystick 1 or CTRL+arrows move, Q quits.
+ * Each cell is two characters wide, so the viewport fills the 40 columns (decision 11 in
+ * docs/protocol.md). Joystick 1 or CTRL+arrows move, Q quits.
  */
 #include <atari.h>
 #include <conio.h>
@@ -48,18 +46,17 @@
 #define G_WALL    0x41
 #define G_WATER   0x42
 #define G_PLAYER  0x43
-#define G_GUARD   0x44
-#define G_GUARD_L 0x45
-#define G_GUARD_R 0x46
+#define G_GUARD_L 0x44
+#define G_GUARD_R 0x45
 #define G_UNKNOWN 0x1F          /* '?' */
 #define INV       0x80
 
-static const unsigned char glyphs[7][8] = {
+#define NGLYPHS   6
+static const unsigned char glyphs[NGLYPHS][8] = {
     { 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00 },     /* floor: one dot */
     { 0xFF, 0x11, 0x11, 0x11, 0xFF, 0x88, 0x88, 0x88 },     /* wall: bricks */
     { 0x00, 0x32, 0x4C, 0x00, 0x00, 0x32, 0x4C, 0x00 },     /* water: waves */
     { 0x18, 0x18, 0x7E, 0x18, 0x18, 0x24, 0x42, 0x00 },     /* player */
-    { 0x3C, 0x7E, 0xDB, 0xFF, 0xFF, 0xFF, 0xAA, 0x00 },     /* guardian, 1 wide */
     { 0x03, 0x0F, 0x19, 0x3F, 0x3F, 0x3F, 0x2A, 0x00 },     /* guardian, left half */
     { 0xC0, 0xF0, 0x98, 0xFC, 0xFC, 0xFC, 0xA8, 0x00 },     /* guardian, right half */
 };
@@ -73,7 +70,6 @@ static unsigned char map[MAP_MAX * MAP_MAX];
 static unsigned char mw, mh, me;
 static unsigned char fig_id[MAX_FIG], fig_kind[MAX_FIG], fig_x[MAX_FIG], fig_y[MAX_FIG];
 static unsigned char nfig;
-static unsigned char layout = 2;
 static unsigned char *screen;
 static unsigned char fontbuf[2048];            /* the font goes to the 1 KB boundary inside */
 
@@ -179,18 +175,18 @@ static void setup_font(void)
     unsigned char i;
 
     memcpy(font, (void *)0xE000, 1024);                 /* the ROM font */
-    for (i = 0; i < 7; ++i)
+    for (i = 0; i < NGLYPHS; ++i)
         memcpy(font + (G_FLOOR + i) * 8, glyphs[i], 8);
     OS.chbas = (unsigned)font >> 8;
 }
 
 static void show_status(void)
 {
-    sprintf(text, "QUEST OF THE FOUR  P%u  LAYOUT %u", me, layout);
+    sprintf(text, "QUEST OF THE FOUR  PLAYER %u", me);
     clear_row(0);
     put_str(0, 0, text);
     clear_row(22);
-    put_str(22, 0, "STICK=MOVE  V=LAYOUT 1/2  Q=QUIT");
+    put_str(22, 0, "STICK=MOVE  Q=QUIT");
 }
 
 static void message(const char *s)
@@ -214,7 +210,7 @@ static unsigned char tile_glyph(unsigned char t)
 static void draw(void)
 {
     static unsigned char row[40];
-    unsigned char ox, oy, vx, vy, y, i, g, cw, left;
+    unsigned char ox, oy, vx, vy, y, i, g;
     unsigned char *p, *m;
     unsigned char px = 0, py = 0;
 
@@ -231,36 +227,29 @@ static void draw(void)
     if (mh > VIEW_H && oy > mh - VIEW_H) oy = mh - VIEW_H;
     if (mh <= VIEW_H) oy = 0;
 
-    cw = layout;                                        /* characters per cell */
-    left = layout == 1 ? 10 : 0;
     for (vy = 0; vy < VIEW_H; ++vy) {
         y = oy + vy;
         memset(row, 0, sizeof row);
         if (y < mh) {
             m = map + y * mw + ox;
-            p = row + left;
+            p = row;
             for (vx = 0; vx < VIEW_W && ox + vx < mw; ++vx) {
-                g = tile_glyph(*m++);
+                g = tile_glyph(*m++);                   /* two characters per cell */
                 *p++ = g;
-                if (cw == 2)
-                    *p++ = g;
+                *p++ = g;
             }
             for (i = 0; i < nfig; ++i) {                /* figures over the map */
                 if (fig_y[i] != y || fig_x[i] < ox || fig_x[i] >= ox + VIEW_W)
                     continue;
-                p = row + left + (fig_x[i] - ox) * cw;
-                if (fig_kind[i] == 1) {                 /* player: number, own one inverse */
+                p = row + (fig_x[i] - ox) * 2;
+                if (fig_kind[i] == 1) {                 /* player: figure + number, own one inverse */
                     g = fig_id[i] == me ? INV : 0;
-                    if (cw == 2) {
-                        p[0] = G_PLAYER | g;
-                        p[1] = internal('0' + fig_id[i]) | g;
-                    } else
-                        p[0] = internal('0' + fig_id[i]) | g;
-                } else if (cw == 2) {
+                    p[0] = G_PLAYER | g;
+                    p[1] = internal('0' + fig_id[i]) | g;
+                } else {
                     p[0] = G_GUARD_L;
                     p[1] = G_GUARD_R;
-                } else
-                    p[0] = G_GUARD;
+                }
             }
         }
         memcpy(screen + (VIEW_ROW + vy) * 40, row, 40);
@@ -283,7 +272,6 @@ static unsigned char stick(void)        /* 0 none, 1-4 = U D L R */
 }
 
 /* keyboard: OS.ch holds the last key code (0xFF = none) */
-#define KC_V     0x10
 #define KC_Q     0x2F
 #define KC_UP    0x8E          /* CTRL + arrow keys */
 #define KC_DOWN  0x8F
@@ -307,11 +295,7 @@ static void play(void)
         k = OS.ch;
         if (k != 0xFF) {
             OS.ch = 0xFF;
-            if ((k & 0xBF) == KC_V) {                   /* letters with or without Shift */
-                layout = 3 - layout;
-                show_status();
-                draw();
-            } else if ((k & 0xBF) == KC_Q) {
+            if ((k & 0xBF) == KC_Q) {                   /* with or without Shift */
                 send_line("BYE");
                 return;
             } else if (k == KC_UP) keydir = 1;
