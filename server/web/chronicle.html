@@ -30,7 +30,7 @@
     <div id="title">QUEST OF THE FOUR</div>
     <div id="text">the chronicle</div>
   </div>
-  <aside><h2>EREIGNISSE</h2><div id="log"></div></aside>
+  <aside><h2>EVENTS</h2><div id="log"></div></aside>
 </main>
 <div id="sound">Click for sound<small>The retro computers stay silent; the sound comes only from here.</small></div>
 <script src="/common.js"></script>
@@ -76,6 +76,12 @@ const SOUNDS = {
   ECLIPSE:        () => play([[45,.4],[44,.4],[43,.8]], "triangle", .12),
   ROUND_START:    () => play([[60,.1],[60,.1],[67,.3]]),
   PLAYER_JOINED:  () => play([[67,.08],[72,.15]]),
+  PACT:           () => { play([[60,.15],[64,.15],[67,.3]], "sine", .09); play([[48,.6]], "triangle", .08); },
+  BETRAYAL:       () => { noise(.3); play([[null,.1],[61,.15],[60,.15],[54,.6]], "sawtooth", .06); },
+  BOUNTY:         () => play([[72,.08],[76,.08],[72,.08],[79,.3]]),
+  SEAL_OPEN:      () => play([[55,.2],[62,.2],[67,.2],[74,.5]], "sine", .1),
+  SIEGE:          () => play([[48,.2],[48,.2],[55,.2],[48,.4]], "triangle", .12),
+  PHANTOMS:       () => play([[50,.5],[49,.5],[45,1.0]], "sine", .1),
 };
 
 // ---- scenes: built from the same tiles as the clients ------------------------------------
@@ -177,6 +183,49 @@ const SCENES = {
     for (let s = 1; s <= 4; s++) big("hero", s, 40 + s * 48, GROUND - 48, 6);
     big("core", 0, 128, 20 + Math.sin(t * 3) * 4, 4);
   },
+  PACT(e, t) {                                    // two heroes side by side, a golden band
+    sky("#1a2a40", "#4a3a20"); ground("grass");
+    big("hero", e.house, 96, GROUND - 48, 6);
+    big("hero", e.other, 176, GROUND - 48, 6);
+    g.strokeStyle = "#f5c542"; g.lineWidth = 2; g.setLineDash([4, 3]);
+    g.beginPath(); g.moveTo(130, GROUND - 30); g.quadraticCurveTo(160, GROUND - 60 - Math.sin(t * 3) * 6, 190, GROUND - 30);
+    g.stroke(); g.setLineDash([]);
+    sparks(t, 160, GROUND - 70, "#f5c542", 10);
+  },
+  BETRAYAL(e, t) {                                // the band snaps, the traitor turns away
+    sky("#2a0505", "#5a1010"); ground("grass");
+    const off = Math.min(40, t * 30);
+    big("hero", e.other, 176 + off / 2, GROUND - 48, 6);
+    g.save(); g.translate(96 - off + 24, 0); g.scale(-1, 1);
+    big("hero", e.house, -24, GROUND - 48, 6); g.restore();
+    g.fillStyle = "#ff3030"; g.font = "bold 28px serif"; g.fillText("!", 76 - off, GROUND - 60);
+    sparks(t, 160, GROUND - 40, "#ff5050", 12);
+  },
+  BOUNTY(e, t) {                                  // the hunter, glowing with both runes
+    sky("#2a1a05", "#5a3a10"); ground("grass");
+    big("hero", e.house, 120, GROUND - 48 - Math.abs(Math.sin(t * 5)) * 4, 6);
+    sparks(t, 144, GROUND - 30, "#ffd700", 16); sparks(t + 1, 144, GROUND - 30, "#9fd0ff", 12);
+  },
+  SEAL_OPEN(e, t) {                               // the altar flares up
+    sky("#140a2a", "#2f2050"); stars(t); ground("swamp");
+    big("altar", 0, 128, GROUND - 32, 4);
+    big("core", 0, 128, GROUND - 64 - Math.min(20, t * 15), 4);
+    big("hero", e.house, 70, GROUND - 48, 6);
+    sparks(t, 160, GROUND - 50, "#c8b8ff", 18);
+  },
+  SIEGE(e, t) {                                   // the carrier behind the citadel walls
+    sky("#1b1035", "#3a2a4a"); ground("grass");
+    for (let x = 0; x < W; x += 32) if (x < 96 || x > 192) Q.draw(g, Q.sprite("wall"), x, GROUND - 32, 32, 32);
+    big("hero_core", e.house, 136, GROUND - 48, 6);
+    sparks(t, 160, GROUND - 60, Q.colour(e.house || 1), 10);
+  },
+  PHANTOMS(e, t) {                                // ghosts rise from the ground
+    sky("#05050f", "#101830"); stars(t); ground("grass");
+    g.globalAlpha = Math.min(1, t / 2) * 0.85;
+    for (let i = 0; i < 3; i++)
+      big("phantom", 0, 40 + i * 100, GROUND - 64 - Math.min(30, t * 12) + Math.sin(t * 2 + i) * 6, 4);
+    g.globalAlpha = 1;
+  },
   PLAYER_JOINED(e, t) {
     sky("#1a2a40", "#3d5a2a"); ground("grass");
     for (let x = 0; x < W; x += 32) Q.draw(g, Q.sprite("wall"), x, GROUND - 16, 32, 16);
@@ -192,7 +241,8 @@ function idle(t) {                                // between events: the world s
 
 // ---- the loop ----------------------------------------------------------------------------
 
-const IMPORTANT = ["VICTORY", "CORE_TAKEN", "CORE_DROPPED", "PVP_DUEL", "FULL_MOON", "ECLIPSE", "ROUND_START"];
+const IMPORTANT = ["VICTORY", "CORE_TAKEN", "CORE_DROPPED", "PVP_DUEL", "FULL_MOON", "ECLIPSE", "ROUND_START",
+                   "PACT", "BETRAYAL", "BOUNTY", "SEAL_OPEN", "SIEGE", "PHANTOMS"];
 
 function frame(now) {
   const t = (now - started) / 1000;

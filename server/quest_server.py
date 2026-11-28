@@ -2,12 +2,12 @@
 """Quest of the Four - server prototype (Quest Protocol 1, see docs/protocol.md).
 
 One map with the four citadels, up to 4 players who can join and leave any time (player n =
-house n, starts in its citadel), guardians and the aether core. The rules (rules v1, see
+house n, starts in its citadel), guardians and the aether core. The rules (rules v2, see
 docs/rules.md) are in game.py, the texts in themes/<id>/theme.json.
 
     python3 server/quest_server.py                 TCP 6540, overview map in this terminal
     python3 server/quest_server.py --no-view       without the overview (log lines instead)
-    python3 server/quest_server.py --port 6541 --tick 250 --seed 7 --size 33
+    python3 server/quest_server.py --port 6541 --tick 300 --seed 7 --size 33 --lang de
 
 Browser screens (--web, default 8541): /map (the cloth map) and /chronicle (events with sound).
 Standard library only. The WebSocket port 8540 is not in the prototype yet.
@@ -22,7 +22,7 @@ import time
 from urllib.parse import urlparse, parse_qs
 
 from game import (Game, DIRS, MAX_PLAYERS, GRASS, WALL, SWAMP, FOREST, MOUNTAIN, MOONGATE, SHRINE,
-                  HOME, ROOT)
+                  ALTAR, HOME, ROOT, RULES)
 import tiles as tilesfile
 
 SILENCE = 15            # seconds without a line from the client = gone (decision 14)
@@ -40,7 +40,8 @@ def render(game, port):
     """Two map rows per terminal row (upper half block, fg = upper cell, bg = lower cell)."""
     houses = [hex_rgb(c) for c in game.theme["house_colours"]]
     tile_rgb = {GRASS: (34, 52, 30), WALL: (170, 170, 170), SWAMP: (40, 80, 90), FOREST: (20, 100, 30),
-                MOUNTAIN: (120, 95, 70), MOONGATE: (200, 200, 255), SHRINE: (255, 255, 255)}
+                MOUNTAIN: (120, 95, 70), MOONGATE: (200, 200, 255), SHRINE: (255, 255, 255),
+                ALTAR: (150, 140, 190)}
     tile_rgb.update({HOME + i: tuple(v // 3 for v in houses[i]) for i in range(4)})
     guard_rgb = {"orc": (120, 190, 60), "skeleton": (230, 230, 220), "dragon": (200, 50, 30)}
     colour = {}
@@ -51,6 +52,8 @@ def render(game, port):
     for g in game.guardians:
         if not g.dead_until:
             colour[g.fig.x, g.fig.y] = guard_rgb[g.name]
+    for ph in game.phantoms:
+        colour[ph.fig.x, ph.fig.y] = (180, 200, 240)
     for p in game.alive_players():
         c = houses[p.slot - 1]
         colour[p.fig.x, p.fig.y] = c if p.away_since is None else tuple(v // 3 for v in c)
@@ -74,6 +77,8 @@ def render(game, port):
             line = "P%d %-8s %-7s x %2d y %2d  HP %2d%s%s" % (
                 slot, p.name, p.platform, p.fig.x, p.fig.y, p.fig.hp,
                 "  FALLEN" if p.dead_until else "", "  CORE" if game.carrier is p else "")
+            line += "  sigils %d" % len(p.sigils) + ("  ally P%d" % p.ally if p.ally else "") + \
+                ("  BOUNTY" if p.bounty_until > game.ticks else "")
         else:
             line = "P%d -" % slot
         out.append("\x1b[38;2;%d;%d;%dm█\x1b[0m %s   wins %d\x1b[K\n" % (r, g, b, line, game.scores["wins"][slot - 1]))
@@ -182,6 +187,8 @@ class Server:
                     p.dir = cmd[1]
                 elif cmd[0] == "STEP" and len(cmd) == 2 and cmd[1] in DIRS and cmd[1] != "N":
                     p.step = cmd[1]                     # one step at the next tick (keyboards)
+                elif cmd[0] in ("KEY", "FIRE") and len(cmd) <= 2:
+                    self.game.command(p, cmd[0], cmd[1] if len(cmd) == 2 else "")   # pacts, radio
                 elif cmd[0] == "BYE":
                     bye = True
                     break
@@ -223,7 +230,7 @@ class Server:
 async def main():
     ap = argparse.ArgumentParser(description="Quest of the Four - server prototype")
     ap.add_argument("--port", type=int, default=6540)
-    ap.add_argument("--tick", type=int, default=250, help="tick length in ms")
+    ap.add_argument("--tick", type=int, default=RULES["tick_ms"], help="tick length in ms")
     ap.add_argument("--size", type=int, default=64, help="map width and height (20-64; below 20 the four citadels do not fit)")
     ap.add_argument("--seed", type=int, default=4)
     ap.add_argument("--theme", default="aetheria", help="theme pack in themes/")

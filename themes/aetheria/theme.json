@@ -2,18 +2,74 @@
   "format": 1,
   "id": "aetheria",
   "title": "QUEST OF THE FOUR",
-  "houses": ["ATARI", "COMMODORE", "APPLE", "AMSTRAD"],
-  "house_colours": ["#e63c3c", "#4678f0", "#3cc83c", "#f0d228"],
-  "terms": { "core": "AETHER CORE", "world": "AETHERIA" },
-  "guardians": { "orc": "ORC", "skeleton": "SKELETON", "dragon": "DRAGON" },
-  "status": {
-    "hero": "HERO", "hp": "HP", "dead": "DEAD", "rune": "RUNE", "core": "CORE", "you": "YOU!",
-    "here": "HERE", "solis": "SOLIS", "lunaris": "LUNARIS", "wins": "WINS",
-    "round_end": "ROUND ENDS", "eclipse": "ECLIPSE"
+  "houses": [
+    "ATARI",
+    "COMMODORE",
+    "APPLE",
+    "AMSTRAD"
+  ],
+  "house_colours": [
+    "#e63c3c",
+    "#4678f0",
+    "#3cc83c",
+    "#f0d228"
+  ],
+  "terms": {
+    "core": "AETHER CORE",
+    "world": "AETHERIA"
   },
-  "runes": { "SPD": "HASTE", "DEF": "SHIELD", "BOTH": "DOUBLE" },
-  "phases": ["NEW", "HALF", "FULL"],
-  "compass": ["E", "NE", "N", "NW", "W", "SW", "S", "SE"],
+  "guardians": {
+    "orc": "ORC",
+    "skeleton": "SKELETON",
+    "dragon": "DRAGON",
+    "phantom": "PHANTOM"
+  },
+  "status": {
+    "hero": "HERO",
+    "hp": "HP",
+    "dead": "DEAD",
+    "rune": "RUNE",
+    "core": "CORE",
+    "you": "YOU!",
+    "here": "HERE",
+    "wins": "WINS",
+    "round_end": "ROUND ENDS",
+    "eclipse": "ECLIPSE",
+    "moons": "MOONS",
+    "sigils": "SIGILS",
+    "seal": "SEAL",
+    "open": "OPEN",
+    "hold": "HOLD",
+    "bounty": "BOUNTY ON YOU!",
+    "ally": "ALLY",
+    "phantoms": "PHANTOMS!"
+  },
+  "runes": {
+    "SPD": "HASTE",
+    "DEF": "SHIELD",
+    "BOTH": "DOUBLE"
+  },
+  "phases": [
+    "NEW",
+    "HALF",
+    "FULL"
+  ],
+  "compass": [
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW",
+    "S",
+    "SE"
+  ],
+  "radio": [
+    "HELP AT THE CENTRE!",
+    "ATTACK THE CARRIER!",
+    "MEET AT THE MOON GATE!",
+    "RETREAT TO THE CITADEL!"
+  ],
   "messages": {
     "joined": "{name} IS PLAYER {slot} (HOUSE {house})",
     "away": "PLAYER {slot} ({name}) IS AWAY",
@@ -35,7 +91,33 @@
     "full_moon": "DOUBLE FULL MOON: A GATE AT THE CENTRE!",
     "eclipse": "ECLIPSE! THE SIGHT FADES",
     "victory": "HOUSE {house} WINS! ({name})",
-    "new_round": "NEW ROUND - THE CORE RESTS IN THE SWAMP"
+    "new_round": "NEW ROUND - THE CORE RESTS IN THE SWAMP",
+    "victory_pact": "HOUSES {a} AND {b} WIN!",
+    "missed": "MISSED!",
+    "sealed": "THE SEAL HOLDS. SIGILS: {n} OF {of}",
+    "sigil": "SIGIL OF THE {guardian}! ({n} OF {of})",
+    "seal_broken": "{name} BREAKS THE SEAL!",
+    "seal_moon": "THE FULL MOON OPENS THE SEAL!",
+    "seal_closes": "THE SEAL CLOSES AGAIN",
+    "siege": "HOUSE {house} HOLDS THE CORE! ({n})",
+    "siege_broken": "THE SIEGE OF {house} IS BROKEN!",
+    "pact_which": "PACT WITH WHICH HOUSE? 1-4",
+    "pact_nobody": "NO HERO OF HOUSE {house}",
+    "pact_have": "YOU HAVE A PACT ALREADY",
+    "pact_taken": "{house} HAS A PACT ALREADY",
+    "pact_offer": "{house} OFFERS A PACT! Y/FIRE=YES N=NO",
+    "pact_sent": "PACT OFFERED TO {house}",
+    "pact_refused": "{house} REFUSES THE PACT",
+    "pact_you_refused": "YOU REFUSE THE PACT OF {house}",
+    "pact_expired": "NO ANSWER FROM {house}",
+    "pact_made": "PACT: {a} AND {b}!",
+    "pact_ended": "THE PACT WITH {house} ENDS",
+    "betrayal": "{house} HAS BROKEN THE PACT!",
+    "bounty": "A BOUNTY ON {name}!",
+    "bounty_claimed": "{name} CLAIMS THE BOUNTY ({traitor})!",
+    "radio_noally": "NO ALLY TO HEAR YOU",
+    "phantom_immune": "THE PHANTOM CANNOT BE HARMED!",
+    "phantoms": "THE AETHER PHANTOMS RISE!"
   },
   "events": {
     "PLAYER_JOINED": "A NEW CHAMPION",
@@ -49,6 +131,12 @@
     "FULL_MOON": "DOUBLE FULL MOON",
     "ECLIPSE": "ECLIPSE",
     "VICTORY": "VICTORY!",
-    "ROUND_START": "NEW ROUND"
+    "ROUND_START": "NEW ROUND",
+    "PACT": "A PACT",
+    "BETRAYAL": "BETRAYAL!",
+    "BOUNTY": "BOUNTY CLAIMED",
+    "SEAL_OPEN": "THE SEAL BREAKS",
+    "SIEGE": "THE SIEGE",
+    "PHANTOMS": "THE PHANTOMS RISE"
   }
 }

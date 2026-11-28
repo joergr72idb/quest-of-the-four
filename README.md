@@ -2,7 +2,7 @@
 
 A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe; QL, PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
-Status: playable prototype (2026-11-28). Server with rules v1, Atari client, Python bots, two browser screens. Pacts, radio messages, bounty and phantoms are still missing.
+Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), Atari client, Python bots, two browser screens. Clients for the C64, Apple II and CPC are still to be written ([docs/client-guide.md](docs/client-guide.md)).
 
 | Atari XL (atari800 + FujiNet-PC) | The cloth map `/map` in the browser |
 |---|---|
@@ -10,7 +10,7 @@ Status: playable prototype (2026-11-28). Server with rules v1, Atari client, Pyt
 
 ## What it is about
 
-Four houses, four citadels: Atari in the north, Commodore in the south, Apple in the west, Amstrad in the east. The aether core lies in the swamp in the middle. Whoever carries it into their own citadel wins the round. On the way: orcs, skeletons and a dragon that drop runes, shrines that heal, and moon gates that move with the phases of the two moons Solis and Lunaris. All rules: [docs/rules.md](docs/rules.md).
+Four houses, four citadels: Atari in the north, Commodore in the south, Apple in the west, Amstrad in the east. The aether core rests sealed on an altar in the swamp in the middle. Defeat an orc, a skeleton and the dragon to earn their sigils and lift the seal, carry the core home under its burden while everybody hunts you, and hold it in your citadel until the siege is won. Make pacts (a win counts for both houses), break them (and carry a bounty), call your ally by radio, and hurry: after four minutes the aether phantoms rise. On the way: shrines that heal, and moon gates that move with the phases of the two moons Solis and Lunaris. All rules: [docs/rules.md](docs/rules.md).
 
 ## Playing
 
@@ -30,12 +30,12 @@ In the browser:
 
 In a LAN with several computers: start the server with `--web-host 0.0.0.0` and build the Atari client with `make SERVER=<server IP>`. On a real Atari with FujiNet: copy `quest.xex` to the SD card and boot it.
 
-Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one step per press). Walking into an enemy attacks it, walking over the core picks it up. **Q** quits.
+Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one step per press). Walking into an enemy attacks it, walking over the core picks it up. Pacts: `P` + `1`–`4`, `Y`/`N`, `X` to break, `1`–`4` radio messages; on the joystick fire + direction (the houses sit N/S/W/E), fire alone = yes, fire held 3 s = break. **Q** quits.
 
 ## What is in the repo
 
-- `server/quest_server.py`: the server, Python standard library only. TCP 6540, 250 ms tick, 64×64 map (`--size 33` for the fair arena). Shows the whole map in the terminal (`--no-view` for log lines), and `/map` and `/chronicle` in the browser (port 8541, `--web 0` turns them off). The war barometer is kept in `server/data/`. WebSocket (8540) is still missing.
-- `server/game.py`: rules v1, all numbers in `RULES` and `GUARDIANS`.
+- `server/quest_server.py`: the server, Python standard library only. TCP 6540, 600 ms tick, 64×64 map (`--size 33` for the fair arena). Shows the whole map in the terminal (`--no-view` for log lines), and `/map` and `/chronicle` in the browser (port 8541, `--web 0` turns them off). The war barometer is kept in `server/data/`. WebSocket (8540) is still missing.
+- `server/game.py`: rules v2, all numbers in `RULES` and `GUARDIANS`.
 - `themes/aetheria/`: the theme pack: `theme.json` (all texts), `tiles.txt` (the graphics as readable pixel grids, for the Atari and the browser).
 - `clients/atari/`: the Atari XL client, built with the Atari kit. See [clients/atari/README.md](clients/atari/README.md).
 - `tools/quest_bot.py`: bots in Python that play like a retro client. `--bots 3` three opponents, `--check --ticks 20` checks the protocol, `--test-disconnect` the handling of lost connections (start the server with `--silence 3 --hold 5` for it), `--flaky 45` makes one bot lose its connection every 45 s.

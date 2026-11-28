@@ -6,7 +6,8 @@ C with cc65 + fujinet-lib, built with the Atari kit. The source is commented as 
 - Own characters generated from `themes/aetheria/tiles.txt` by `tools/tiles2atari.py` (`make THEME=...`): all tiles, the hero (with and without the core), orc, skeleton, dragon, the core. The text screen has one colour, so your own home floor is shown inverse instead of in the house colour.
 - Rows 17-20 show the eight status fields the server sends (`STATUS` frame: HP, rune, compass to the core, moons, wins); rows 22-23 the messages.
 - Each cell is two characters wide, so the viewport fills the 40 columns (decision 11 in [`docs/protocol.md`](../../docs/protocol.md); one character per cell was tried and dropped).
-- Joystick 1 (held: keeps walking, `MOVE`) or CTRL+arrow keys (one step per press, `STEP`); **Q** quits. Your own figure is shown inverse.
+- Joystick 1 (held: keeps walking, `MOVE`) or CTRL+arrow keys (one step per press, `STEP`); **Q** quits.
+- Pacts and radio messages ([rules](../../docs/rules.md#pacts)): keys `P Y N X 1-4` go to the server as `KEY <c>`; fire + direction as `FIRE <dir>`, fire alone as `FIRE`, fire held 3 s as `FIRE HOLD`. A traitor with a bounty is drawn with `!`, phantoms and the altar with their own characters. Your own figure is shown inverse.
 - Disconnects (decisions 14–16): sends `PING` after 5 s without a line, treats 10 s without data as a lost connection, then reconnects by itself every 2 s for about a minute with the token from `START` and gets its figure back. A player who is away is shown as number + `z`.
 
 ![The client with rules v1](../../docs/screenshots/atari-rules.png)

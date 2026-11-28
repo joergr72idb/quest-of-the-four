@@ -6,7 +6,8 @@
   "guardians": {
     "orc": "ORK",
     "skeleton": "SKELETT",
-    "dragon": "DRACHE"
+    "dragon": "DRACHE",
+    "phantom": "PHANTOM"
   },
   "status": {
     "hero": "HELD",
@@ -16,11 +17,17 @@
     "core": "KERN",
     "you": "DU!",
     "here": "HIER",
-    "solis": "SOLIS",
-    "lunaris": "LUNARIS",
     "wins": "SIEGE",
     "round_end": "RUNDE ENDET",
-    "eclipse": "FINSTERNIS"
+    "eclipse": "FINSTERNIS",
+    "moons": "MONDE",
+    "sigils": "SIEGEL",
+    "seal": "SIEGEL",
+    "open": "OFFEN",
+    "hold": "HAELT",
+    "bounty": "KOPFGELD AUF DICH!",
+    "ally": "BUND",
+    "phantoms": "PHANTOME!"
   },
   "runes": {
     "SPD": "EILE",
@@ -41,6 +48,12 @@
     "SW",
     "S",
     "SO"
+  ],
+  "radio": [
+    "HILFE IM ZENTRUM!",
+    "GREIFE TRAEGER AN!",
+    "TREFFPUNKT MONDTOR!",
+    "RUECKZUG ZUR BURG!"
   ],
   "messages": {
     "joined": "{name} IST SPIELER {slot} (HAUS {house})",
@@ -63,7 +76,33 @@
     "full_moon": "DOPPEL-VOLLMOND: TOR IM ZENTRUM!",
     "eclipse": "FINSTERNIS! DIE SICHT SCHWINDET",
     "victory": "HAUS {house} SIEGT! ({name})",
-    "new_round": "NEUE RUNDE - DER KERN RUHT IM SUMPF"
+    "new_round": "NEUE RUNDE - DER KERN RUHT IM SUMPF",
+    "victory_pact": "HAEUSER {a} UND {b} SIEGEN!",
+    "missed": "DANEBEN!",
+    "sealed": "DAS SIEGEL HAELT. SIEGEL: {n} VON {of}",
+    "sigil": "SIEGEL DES {guardian}! ({n} VON {of})",
+    "seal_broken": "{name} BRICHT DAS SIEGEL!",
+    "seal_moon": "DER VOLLMOND OEFFNET DAS SIEGEL!",
+    "seal_closes": "DAS SIEGEL SCHLIESST SICH WIEDER",
+    "siege": "HAUS {house} HAELT DEN KERN! ({n})",
+    "siege_broken": "BELAGERUNG VON {house} GEBROCHEN!",
+    "pact_which": "PAKT MIT WELCHEM HAUS? 1-4",
+    "pact_nobody": "KEIN HELD VON HAUS {house}",
+    "pact_have": "DU HAST SCHON EINEN PAKT",
+    "pact_taken": "{house} HAT SCHON EINEN PAKT",
+    "pact_offer": "PAKT-ANFRAGE VON {house}! Y/FEUER=JA N",
+    "pact_sent": "PAKT AN {house} ANGEBOTEN",
+    "pact_refused": "{house} LEHNT DEN PAKT AB",
+    "pact_you_refused": "DU LEHNST DEN PAKT VON {house} AB",
+    "pact_expired": "KEINE ANTWORT VON {house}",
+    "pact_made": "PAKT: {a} UND {b}!",
+    "pact_ended": "DER PAKT MIT {house} ENDET",
+    "betrayal": "{house} HAT DEN PAKT GEBROCHEN!",
+    "bounty": "KOPFGELD AUF {name}!",
+    "bounty_claimed": "{name} KASSIERT KOPFGELD ({traitor})!",
+    "radio_noally": "KEIN VERBUENDETER HOERT DICH",
+    "phantom_immune": "DAS PHANTOM IST UNVERWUNDBAR!",
+    "phantoms": "DIE AETHER-PHANTOME ERHEBEN SICH!"
   },
   "events": {
     "PLAYER_JOINED": "EIN NEUER CHAMPION",
@@ -77,6 +116,12 @@
     "FULL_MOON": "DOPPEL-VOLLMOND",
     "ECLIPSE": "FINSTERNIS",
     "VICTORY": "SIEG!",
-    "ROUND_START": "NEUE RUNDE"
+    "ROUND_START": "NEUE RUNDE",
+    "PACT": "EIN PAKT",
+    "BETRAYAL": "VERRAT!",
+    "BOUNTY": "KOPFGELD",
+    "SEAL_OPEN": "DAS SIEGEL BRICHT",
+    "SIEGE": "DIE BELAGERUNG",
+    "PHANTOMS": "DIE PHANTOME"
   }
 }

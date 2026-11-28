@@ -11,7 +11,9 @@ docs/protocol.md. The step by step walk through is docs/client-guide.md.
     python3 tools/mini_client.py --dump 40 --steps DDDRR  no terminal UI: one STEP per tick from
                                                           the list, after 40 ticks print the screen
 
-Keys: arrow keys or W A S D = one step (STEP), Q = quit (BYE). The terminal needs 40x24.
+Keys: arrow keys or W A S D = one step (STEP), Q = quit (BYE). Diplomacy (docs/rules.md):
+P then 1-4 offers a pact, Y / N answers, X breaks it, 1-4 alone is a radio message to the ally;
+all of them go to the server as KEY <c>. The terminal needs 40x24.
 """
 import argparse
 import select
@@ -29,11 +31,12 @@ T_TICK, T_FIGURES, T_STATUS, T_MSG, T_TILES, T_TEXT = 0x01, 0x10, 0x11, 0x12, 0x
 # tile ID -> two characters (each cell is two characters wide, decision 11); the ASCII
 # substitutes from the tile table, doubled
 TILE_ASCII = {0x00: "..", 0x01: "##", 0x02: "~~", 0x03: "TT", 0x04: "^^", 0x05: "OO",
-              0x06: "++", 0x08: "::", 0x09: "::", 0x0A: "::", 0x0B: "::"}
+              0x06: "++", 0x07: "%%", 0x08: "::", 0x09: "::", 0x0A: "::", 0x0B: "::"}
 TILE_HOME = 0x08                # 0x08-0x0B: home floor of house 1-4 (decision 19)
 
-K_PLAYER, K_ORC, K_AWAY, K_CORE, K_SKELETON, K_DRAGON = 1, 2, 3, 4, 5, 6
-KIND_ASCII = {K_ORC: "oo", K_SKELETON: "ss", K_DRAGON: "DD", K_CORE: "<>"}
+K_PLAYER, K_ORC, K_AWAY, K_CORE, K_SKELETON, K_DRAGON, K_BOUNTY, K_PHANTOM = 1, 2, 3, 4, 5, 6, 7, 8
+KIND_ASCII = {K_ORC: "oo", K_SKELETON: "ss", K_DRAGON: "DD", K_CORE: "<>", K_PHANTOM: "WW"}
+DIPLOMACY = "PYNX1234"          # keys the server interprets (pact, answer, break, radio)
 
 PING_AFTER = 5                  # seconds without a line of ours (decision 14)
 SILENCE_LOST = 10               # seconds without a byte from the server = connection gone
@@ -214,9 +217,10 @@ class Client:
             if not (ox <= x < ox + VIEW_W and oy <= y < oy + VIEW_H):
                 continue
             col, row = (x - ox) * 2, y - oy
-            if kind == K_PLAYER:
+            if kind in (K_PLAYER, K_BOUNTY):
                 hero = "*" if core == (x, y) else "@"   # * = carries the core
-                self.screen.put(row, col, hero + str(fid), inverse=fid == self.me)
+                mark = "!" if kind == K_BOUNTY else str(fid)   # ! = a bounty on their head
+                self.screen.put(row, col, hero + mark, inverse=fid == self.me)
             elif kind == K_AWAY:
                 self.screen.put(row, col, str(fid) + "z")
             else:
@@ -232,6 +236,8 @@ class Client:
                 return
             if key in ("U", "D", "L", "R"):
                 self.send_line("STEP " + key)   # a key press: exactly one step
+            elif key and key in DIPLOMACY:
+                self.send_line("KEY " + key)    # the server knows what it means
             elif time.monotonic() - self.last_tx > PING_AFTER:
                 self.send_line("PING")          # still here (decision 14)
 
@@ -253,6 +259,7 @@ class CursesUI:
         self.keys = {curses.KEY_UP: "U", curses.KEY_DOWN: "D", curses.KEY_LEFT: "L",
                      curses.KEY_RIGHT: "R", ord("w"): "U", ord("s"): "D", ord("a"): "L",
                      ord("d"): "R", ord("q"): "Q", ord("Q"): "Q"}
+        self.keys.update({ord(c): c.upper() for c in DIPLOMACY.lower() + DIPLOMACY})
 
     def key(self):
         return self.keys.get(self.win.getch())

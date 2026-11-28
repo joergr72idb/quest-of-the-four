@@ -16,7 +16,9 @@
  *                    [type][len][payload] ... [01][01][counter] = TICK: now redraw
  *
  *   The client sends text lines: MOVE <U|D|L|R|N> when the joystick changes, STEP <U|D|L|R>
- *   for one key press, PING when it has been quiet for 5 s, BYE to leave.
+ *   for one key press, KEY <c> for the diplomacy keys, FIRE [<U|D|L|R>|HOLD] for the fire
+ *   button, PING when it has been quiet for 5 s, BYE to leave. The client does not know what
+ *   a key means in the game: the server decides (pact offer, answer, radio message, ...).
  *
  * The client keeps the whole map (up to 64x64 = 4 KB) in RAM and scrolls its 20x17 viewport
  * itself; the server sends only figures, status texts and messages per tick (decision 3).
@@ -32,6 +34,10 @@
  * sends the token from START, so the server gives back the same figure.
  *
  * Controls: joystick 1 (held = keep walking), CTRL + arrow keys (one step per press), Q quits.
+ * Diplomacy (docs/rules.md): P then 1-4 offers a pact to a house, Y / N answers, X breaks the
+ * pact, 1-4 alone sends a radio message to the ally. On the joystick: fire + direction points
+ * at a house (they sit N, S, W, E) - a pact offer, or with an ally a radio message; fire alone
+ * says yes to an offer; fire held for 3 s breaks the pact.
  */
 #include <atari.h>
 #include <conio.h>
@@ -75,6 +81,7 @@
 #define TILE_MOUNTAIN 0x04
 #define TILE_MOONGATE 0x05
 #define TILE_SHRINE   0x06
+#define TILE_ALTAR    0x07      /* the sealed core rests on it */
 #define TILE_HOME     0x08      /* 0x08-0x0B: home floor of house 1-4 (decision 19) */
 
 /* [PROTOCOL] figure kinds in FIGURES */
@@ -84,6 +91,8 @@
 #define K_CORE     4            /* the aether core (decision 18) */
 #define K_SKELETON 5
 #define K_DRAGON   6
+#define K_BOUNTY   7            /* a player with a bounty on their head (broke a pact) */
+#define K_PHANTOM  8            /* an aether phantom */
 
 /* [ATARI] our own characters, generated from themes/aetheria/tiles.txt by tools/tiles2atari.py
    (screen codes 0x40-0x5F). tiles.h defines G_<NAME>_L / G_<NAME>_R for the left and right
@@ -296,6 +305,7 @@ static void tile_glyphs(unsigned char t)
     case TILE_MOUNTAIN: cell_l = G_MOUNTAIN_L; cell_r = G_MOUNTAIN_R; break;
     case TILE_MOONGATE: cell_l = G_MOONGATE_L; cell_r = G_MOONGATE_R; break;
     case TILE_SHRINE:   cell_l = G_SHRINE_L;   cell_r = G_SHRINE_R;   break;
+    case TILE_ALTAR:    cell_l = G_ALTAR_L;    cell_r = G_ALTAR_R;    break;
     default:
         if (t >= TILE_HOME && t < TILE_HOME + 4) {     /* own house inverse: mono screen, no colours */
             cell_l = G_HOME_L;
@@ -362,10 +372,11 @@ static void draw(void)
                 if ((fig_kind[i] == K_CORE) != (pass == 0))
                     continue;
                 p = row + (fig_x[i] - ox) * 2;
-                if (fig_kind[i] == K_PLAYER) {          /* player: figure + number, own one inverse */
+                if (fig_kind[i] == K_PLAYER || fig_kind[i] == K_BOUNTY) {
+                    /* player: figure + number, own one inverse; with a bounty: figure + '!' */
                     g = fig_id[i] == me ? INV : 0;
                     p[0] = (fig_x[i] == core_x && fig_y[i] == core_y ? G_HERO_CORE : G_HERO) | g;
-                    p[1] = internal('0' + fig_id[i]) | g;
+                    p[1] = internal(fig_kind[i] == K_BOUNTY ? '!' : '0' + fig_id[i]) | g;
                 } else if (fig_kind[i] == K_AWAY) {     /* player away (decision 15): number + z */
                     p[0] = internal('0' + fig_id[i]);
                     p[1] = internal('z');
@@ -378,6 +389,9 @@ static void draw(void)
                 } else if (fig_kind[i] == K_DRAGON) {
                     p[0] = G_DRAGON_L;
                     p[1] = G_DRAGON_R;
+                } else if (fig_kind[i] == K_PHANTOM) {
+                    p[0] = G_PHANTOM_L;
+                    p[1] = G_PHANTOM_R;
                 } else {                                /* orc, and kinds we don't know yet */
                     p[0] = G_ORC_L;
                     p[1] = G_ORC_R;
@@ -389,6 +403,11 @@ static void draw(void)
 }
 
 /* ---- input [ATARI] -------------------------------------------------------------------- */
+
+static unsigned char fire(void)         /* 1 = fire button of joystick 1 pressed */
+{
+    return GTIA_READ.trig0 == 0;        /* the hardware, like stick() */
+}
 
 static unsigned char stick(void)        /* 0 none, 1-4 = U D L R */
 {
@@ -403,6 +422,15 @@ static unsigned char stick(void)        /* 0 none, 1-4 = U D L R */
 
 /* keyboard: OS.ch holds the code of the last key pressed (0xFF = none) */
 #define KC_Q     0x2F
+#define KC_P     0x0A          /* diplomacy keys, sent as KEY <c> */
+#define KC_Y     0x2B
+#define KC_N     0x23
+#define KC_X     0x16
+#define KC_1     0x1F
+#define KC_2     0x1E
+#define KC_3     0x1A
+#define KC_4     0x18
+#define FIRE_HOLD 150          /* jiffies: fire held 3 s = break the pact */
 #define KC_UP    0x8E          /* CTRL + arrow keys */
 #define KC_DOWN  0x8F
 #define KC_LEFT  0x86
@@ -424,6 +452,9 @@ static unsigned char stick(void)        /* 0 none, 1-4 = U D L R */
  *   keyboard  STEP <dir> per key press: exactly one step at the next tick. A key has no
  *             reliable "let go" on most machines, and MOVE D followed at once by MOVE N would
  *             usually reach the server inside one tick and do nothing.
+ *   keys      P Y N X 1-4 go to the server as KEY <c>.
+ *   fire      while fire is held the stick does not walk: fire + direction sends FIRE <dir>
+ *             once; fire let go without a direction sends FIRE; fire held 3 s sends FIRE HOLD.
  *
  * Frames are parsed by a small state machine that takes one byte at a time, because TCP may
  * deliver half a frame now and the rest later:
@@ -439,7 +470,8 @@ static unsigned char play(void)
     static unsigned char payload[256];
     unsigned char state = 0, ftype = 0, flen = 0, fpos = 0;
     unsigned char dir = 0, now, keydir, k, i, c, last = 0, have_last = 0;
-    unsigned int behind = 0;
+    unsigned char fire_down = 0, fire_used = 0;
+    unsigned int behind = 0, fire_t = 0;
 
     clrscr();
     show_status();
@@ -456,12 +488,49 @@ static unsigned char play(void)
             else if (k == KC_DOWN) keydir = 2;
             else if (k == KC_LEFT) keydir = 3;
             else if (k == KC_RIGHT) keydir = 4;
+            else {                      /* diplomacy: the server knows what the key means */
+                switch (k & 0xBF) {
+                case KC_P: c = 'P'; break;
+                case KC_Y: c = 'Y'; break;
+                case KC_N: c = 'N'; break;
+                case KC_X: c = 'X'; break;
+                case KC_1: c = '1'; break;
+                case KC_2: c = '2'; break;
+                case KC_3: c = '3'; break;
+                case KC_4: c = '4'; break;
+                default:   c = 0;
+                }
+                if (c) {
+                    sprintf(text, "KEY %c", c);
+                    send_line(text);
+                }
+            }
         }
         if (keydir) {                   /* a key press: one step */
             sprintf(text, "STEP %c", dirs[keydir]);
             send_line(text);
         }
         now = stick();
+        if (fire()) {                   /* fire held: the stick points at a house */
+            if (!fire_down) {
+                fire_down = 1;
+                fire_used = 0;
+                fire_t = jiffies();
+            }
+            if (!fire_used && now) {
+                sprintf(text, "FIRE %c", dirs[now]);
+                send_line(text);
+                fire_used = 1;
+            } else if (!fire_used && jiffies() - fire_t > FIRE_HOLD) {
+                send_line("FIRE HOLD");
+                fire_used = 1;
+            }
+            now = 0;                    /* no walking while fire is held */
+        } else if (fire_down) {
+            fire_down = 0;
+            if (!fire_used)
+                send_line("FIRE");      /* fire alone: yes to a pact offer */
+        }
         if (now != dir) {               /* the joystick: only when it changes */
             dir = now;
             sprintf(text, "MOVE %c", dirs[dir]);

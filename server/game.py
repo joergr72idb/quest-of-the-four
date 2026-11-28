@@ -1,12 +1,15 @@
-"""Quest of the Four - game state and rules v1 (docs/rules.md).
+"""Quest of the Four - game state and rules v2 (docs/rules.md).
 
 Everything the server decides lives here; quest_server.py only does the network, the terminal
 overview and the web pages. Numbers are in RULES and GUARDIANS, texts in the theme
 (themes/<id>/theme.json), so a theme pack never touches this file.
 
-Rules v1, from the concept paper (Fassung 4, section 3): melee by bumping, HP, respawn,
+Rules v1, from the concept paper (version 4, section 3): melee by bumping, HP, respawn,
 guardians with runes, the aether core (pick up, burden, drop, deliver), shrines, moon gates and
-the two moons. Not yet: pacts, radio messages, bounty, phantoms.
+the two moons.
+Rules v2 (2026-11-28): a slower tick with a hit chance, the sealed core (sigils from all three
+guardian kinds), the siege (hold the core at home), pacts with betrayal and bounty, radio
+messages, and the aether phantoms.
 """
 import json
 import math
@@ -30,9 +33,11 @@ KIND_AWAY = 3           # a player whose connection is gone, held for HOLD secon
 KIND_CORE = 4           # the aether core (decision 18)
 KIND_SKELETON = 5
 KIND_DRAGON = 6
+KIND_BOUNTY = 7         # a player with a bounty on their head (broke a pact)
+KIND_PHANTOM = 8        # an aether phantom
 
 # tiles (decision 17)
-GRASS, WALL, SWAMP, FOREST, MOUNTAIN, MOONGATE, SHRINE = range(7)
+GRASS, WALL, SWAMP, FOREST, MOUNTAIN, MOONGATE, SHRINE, ALTAR = range(8)
 HOME = 0x08                                     # 0x08-0x0B: home floor of house 1-4 (decision 19)
 BLOCKING = {WALL, MOUNTAIN}
 SLOW = {SWAMP: 2}                               # ticks per cell
@@ -41,25 +46,41 @@ MAX_PLAYERS = 4
 VIEW_W, VIEW_H = 20, 17                         # decision 10
 VIEW_PX, VIEW_PY = 10, 8                        # decision 12
 DIRS = {"U": (0, -1), "D": (0, 1), "L": (-1, 0), "R": (1, 0), "N": (0, 0)}
+# fire + direction points at a house: they sit in the north, south, west and east
+FIRE_HOUSE = {"U": 1, "D": 2, "L": 3, "R": 4}
+# with an ally, fire + direction sends a radio message instead
+FIRE_RADIO = {"U": 1, "R": 2, "D": 3, "L": 4}
 
-# ---- the numbers of rules v1 (docs/rules.md); durations in ticks --------------------------
+# ---- the numbers (docs/rules.md); durations in ticks --------------------------------------
 
 RULES = {
+    "tick_ms": 600,         # default tick length (decision 5, revised 2026-11-28)
     "hp": 20,               # hit points of a hero
     "damage": 3,            # a hero's blow
+    "hit": 70,              # chance of a blow to hit, in percent
     "respawn": 5,           # ticks until a fallen hero is back in the citadel
     "rune": 20,             # ticks a rune lasts
     "burden": 4,            # the carrier of the core skips every 4th tick
     "moon_phase": 25,       # ticks per moon phase
     "full_moon_portal": 15, # ticks the third moon gate stays open
     "shrine_hp": 7,         # a shrine heals a hero with at most this many HP (a third)
-    "shield": 10,           # ticks of SCHILD after a shrine
+    "shield": 10,           # ticks of SHIELD after a shrine
     "eclipse_view": (6, 5), # double new moon: figures only this far away (cells, x and y)
     "forest_view": 1,       # a hero in the forest is seen only from this close
     "guardian_respawn": 60, # ticks until a slain guardian comes back
     "chase": 5,             # guardians go for a hero this close
     "dragon_leash": 8,      # the dragon stays this close to the middle
-    "round_pause": 40,      # ticks between a victory and the next round
+    "round_pause": 20,      # ticks between a victory and the next round
+    "sigils": 3,            # different guardian kinds a hero must defeat to lift the seal
+    "hold": 25,             # ticks the carrier must hold the core on their home floor
+    "pact_offer": 15,       # ticks a pact offer waits for an answer
+    "pick_house": 10,       # ticks after P to type the house number
+    "bounty": 30,           # ticks a traitor carries the bounty
+    "radio_gap": 2,         # ticks between two radio messages of one hero
+    "phantoms_after": 400,  # ticks of a round until the aether phantoms rise (4 min at 600 ms)
+    "phantoms": 2,          # how many
+    "phantom_damage": 4,
+    "phantom_rest": 3,      # phantoms rest every 3rd tick: a bit slower than the carrier
 }
 
 # kind: (name in the theme, count on a 64x64 map, HP, damage, rune for the victor)
@@ -96,9 +117,9 @@ def load_theme(theme_id, lang=None):
 # ---- the map ------------------------------------------------------------------------------
 
 def make_map(w, h, rng):
-    """Grass with forests and mountain ridges, a swamp in the middle, the four citadels in the
-    north, south, west and east (house 1-4, gate facing the middle), two moon gates, shrines.
-    Returns the map and the spawn of each house (just inside its gate)."""
+    """Grass with forests and mountain ridges, a swamp in the middle with the altar of the core,
+    the four citadels in the north, south, west and east (house 1-4, gate facing the middle), two
+    moon gates, shrines. Returns the map and the spawn of each house (just inside its gate)."""
     m = [[GRASS] * w for _ in range(h)]
     cx, cy = w // 2, h // 2
 
@@ -163,7 +184,7 @@ def make_map(w, h, rng):
         for _ in range(n):
             x, y = free_cell()
             m[y][x] = tile
-    m[cy][cx] = SWAMP
+    m[cy][cx] = ALTAR                                    # the sealed core rests here
     return m, spawns
 
 
@@ -182,6 +203,15 @@ class Guardian:
         self.dead_until = 0
 
 
+class Phantom:
+    """An aether phantom: cannot be harmed, hunts the carrier of the core."""
+    name = "phantom"
+
+    def __init__(self, fid, x, y):
+        self.fig = Figure(fid, KIND_PHANTOM, x, y)
+        self.damage = RULES["phantom_damage"]
+
+
 class Player:
     def __init__(self, slot, name, platform, writer, fig):
         self.slot, self.name, self.platform = slot, name, platform
@@ -195,6 +225,11 @@ class Player:
         self.waited = 0                                 # ticks spent on a slow cell (swamp)
         self.dead_until = 0                             # tick of the respawn, 0 = alive
         self.rune, self.rune_until = None, 0
+        self.sigils = set()                             # guardian kinds defeated this round
+        self.ally = None                                # slot of the house we have a pact with
+        self.pick_house_until = 0                       # after P: the next digit is a house
+        self.bounty_until = 0                           # broke a pact: hunted until this tick
+        self.last_radio = -99
         self.sent = [None] * 8                          # status fields the client already has
 
 
@@ -204,6 +239,7 @@ class Game:
     def __init__(self, w, h, tick_ms, seed, theme="aetheria", data_dir=None, lang=None):
         self.rng = random.Random(seed)
         self.w, self.h, self.tick_ms = w, h, tick_ms
+        self.cx, self.cy = w // 2, h // 2
         self.theme = load_theme(theme, lang)
         self.map, self.spawns = make_map(w, h, self.rng)
         self.players = {}                               # slot -> Player
@@ -215,9 +251,14 @@ class Game:
         self.changes = []                               # tile changes of this tick
         self.round_end = None                           # tick of the next round after a victory
         self.round = 1
+        self.round_start = 0
         self.tiles = {}                                 # tiles.txt of the theme, for the web pages
         self.eclipse = False
         self.solis = self.lunaris = 0
+        self.moon_open = False                          # the double full moon opened the seal
+        self.offers = {}                                # target slot -> (from slot, until tick)
+        self.hold = None                                # (slot, tick of the victory): the siege
+        self.phantoms = []
 
         self.data_file = os.path.join(data_dir, "barometer.json") if data_dir else None
         self.scores = {"wins": [0] * MAX_PLAYERS, "duels": [0] * MAX_PLAYERS}
@@ -239,8 +280,9 @@ class Game:
                 x, y = self.guardian_cell(kind)
                 self.guardians.append(Guardian(fid, kind, x, y))
                 fid += 1
-        self.core = Figure(fid, KIND_CORE, w // 2, h // 2)
+        self.core = Figure(fid, KIND_CORE, self.cx, self.cy)
         self.carrier = None
+        self.phantom_ids = range(fid + 1, fid + 1 + RULES["phantoms"])
 
     # ---- helpers ----
 
@@ -284,13 +326,16 @@ class Game:
         return [p for p in self.players.values() if not p.dead_until]
 
     def figure_at(self, x, y):
-        """The player or guardian standing on (x, y), or None. The core does not block."""
+        """The player, guardian or phantom standing on (x, y), or None. The core does not block."""
         for p in self.alive_players():
             if p.fig.x == x and p.fig.y == y:
                 return p
         for g in self.guardians:
             if not g.dead_until and g.fig.x == x and g.fig.y == y:
                 return g
+        for ph in self.phantoms:
+            if ph.fig.x == x and ph.fig.y == y:
+                return ph
         return None
 
     def free_near(self, x, y, avoid_gates=True):
@@ -311,15 +356,43 @@ class Game:
 
     def guardian_cell(self, kind):
         if kind == KIND_DRAGON:                         # the dragon guards the swamp
-            cx, cy = self.w // 2, self.h // 2
             for _ in range(200):
-                x, y = cx + self.rng.randint(-4, 4), cy + self.rng.randint(-4, 4)
-                if self.walkable(x, y) and (x, y) != (cx, cy) and not self.figure_at(x, y):
+                x, y = self.cx + self.rng.randint(-4, 4), self.cy + self.rng.randint(-4, 4)
+                if self.walkable(x, y) and (x, y) != (self.cx, self.cy) and not self.figure_at(x, y):
                     return x, y
         return self.random_free()
 
     def core_pos(self):
         return (self.carrier.fig.x, self.carrier.fig.y) if self.carrier else (self.core.x, self.core.y)
+
+    def sealed(self):
+        """The core still rests on its altar, and the seal holds."""
+        return self.map[self.cy][self.cx] == ALTAR and self.carrier is None \
+            and (self.core.x, self.core.y) == (self.cx, self.cy)
+
+    def open_seal(self):
+        if self.map[self.cy][self.cx] == ALTAR:
+            self.set_tile(self.cx, self.cy, SWAMP)
+
+    def compass(self, f, x, y):
+        """Direction and distance from figure f to (x, y): 'NE (14)', or None if f is there."""
+        dx, dy = x - f.x, y - f.y
+        if dx == 0 and dy == 0:
+            return None
+        i = int(round(math.atan2(-dy, dx) / (math.pi / 4))) % 8
+        return "%s (%d)" % (self.theme["compass"][i], max(abs(dx), abs(dy)))
+
+    def player_kind(self, p):
+        """The figure kind a player is sent as: away, with a bounty, or a plain player."""
+        if p.away_since is not None:
+            p.fig.kind = KIND_AWAY
+        elif p.bounty_until > self.ticks:
+            p.fig.kind = KIND_BOUNTY
+        else:
+            p.fig.kind = KIND_PLAYER
+
+    def allies(self, a, b):
+        return isinstance(a, Player) and isinstance(b, Player) and a.ally == b.slot
 
     # ---- players come and go ----
 
@@ -344,7 +417,7 @@ class Game:
                 if p.writer is not None:                # the old connection is still open
                     p.writer.close()
                 p.writer, p.away_since, p.dir, p.step = writer, None, "N", None
-                p.fig.kind = KIND_PLAYER
+                self.player_kind(p)
                 p.sent = [None] * 8                     # the new connection gets the whole status
                 if was_away:
                     self.broadcast(self.t("back", name=p.name, slot=p.slot))
@@ -354,7 +427,7 @@ class Game:
 
     def away(self, p):
         p.writer, p.away_since, p.dir, p.step = None, time.monotonic(), "N", None
-        p.fig.kind = KIND_AWAY
+        self.player_kind(p)
         self.broadcast(self.t("away", name=p.name, slot=p.slot))
         self.note("away  P%d %s" % (p.slot, p.name))
 
@@ -365,11 +438,108 @@ class Game:
 
     def leave(self, p):
         if self.players.get(p.slot) is p:
-            if self.carrier is p:                       # the core stays where he stood
+            if self.carrier is p:                       # the core stays where they stood
                 self.drop_core(p)
+            ally = self.players.get(p.ally) if p.ally else None
+            if ally:
+                ally.ally = None
+                ally.msgs.append(self.t("pact_ended", house=self.house(p.slot)))
+            self.offers = {t: o for t, o in self.offers.items() if p.slot not in (t, o[0])}
             del self.players[p.slot]
             self.broadcast(self.t("left", name=p.name, slot=p.slot))
             self.note("leave P%d %s" % (p.slot, p.name))
+
+    # ---- diplomacy: pacts, betrayal, radio messages ----
+
+    def command(self, p, cmd, arg):
+        """KEY <c> (keyboard) and FIRE [<dir>|HOLD] (joystick), see docs/protocol.md."""
+        if cmd == "KEY":
+            if arg == "P":
+                p.pick_house_until = self.ticks + RULES["pick_house"]
+                p.msgs.append(self.t("pact_which"))
+            elif arg in "1234" and len(arg) == 1:
+                if p.pick_house_until and p.pick_house_until >= self.ticks:
+                    p.pick_house_until = 0
+                    self.offer(p, int(arg))
+                else:
+                    self.radio(p, int(arg))
+            elif arg == "Y":
+                self.answer(p, True)
+            elif arg == "N":
+                self.answer(p, False)
+            elif arg == "X":
+                self.break_pact(p)
+        elif cmd == "FIRE":
+            if arg == "":
+                self.answer(p, True)
+            elif arg == "HOLD":
+                self.break_pact(p)
+            elif arg in FIRE_HOUSE:
+                if p.ally:
+                    self.radio(p, FIRE_RADIO[arg])
+                elif FIRE_HOUSE[arg] != p.slot:
+                    self.offer(p, FIRE_HOUSE[arg])
+
+    def offer(self, p, slot):
+        q = self.players.get(slot)
+        if slot == p.slot:
+            return
+        if q is None:
+            p.msgs.append(self.t("pact_nobody", house=self.house(slot)))
+        elif p.ally:
+            p.msgs.append(self.t("pact_have"))
+        elif q.ally:
+            p.msgs.append(self.t("pact_taken", house=self.house(slot)))
+        else:
+            self.offers[slot] = (p.slot, self.ticks + RULES["pact_offer"])
+            q.msgs.append(self.t("pact_offer", house=self.house(p.slot)))
+            p.msgs.append(self.t("pact_sent", house=self.house(slot)))
+
+    def answer(self, q, yes):
+        o = self.offers.pop(q.slot, None)
+        if not o:
+            return
+        p = self.players.get(o[0])
+        if not p or p.ally or q.ally:
+            return
+        if not yes:
+            p.msgs.append(self.t("pact_refused", house=self.house(q.slot)))
+            q.msgs.append(self.t("pact_you_refused", house=self.house(p.slot)))
+            return
+        p.ally, q.ally = q.slot, p.slot
+        self.offers.pop(p.slot, None)
+        text = self.t("pact_made", a=self.house(p.slot), b=self.house(q.slot))
+        self.broadcast(text)
+        self.event("PACT", text, p.slot, q.slot)
+        self.note("pact  P%d + P%d" % (p.slot, q.slot))
+
+    def break_pact(self, p):
+        q = self.players.get(p.ally) if p.ally else None
+        if not p.ally:
+            return
+        p.ally = None
+        if q:
+            q.ally = None
+        p.bounty_until = self.ticks + RULES["bounty"]
+        self.player_kind(p)
+        text = self.t("betrayal", house=self.house(p.slot))
+        self.broadcast(text)
+        self.broadcast(self.t("bounty", name=p.name))
+        self.event("BETRAYAL", text, p.slot, q.slot if q else None)
+        self.note("break P%d" % p.slot)
+
+    def radio(self, p, n):
+        if not p.ally:
+            p.msgs.append(self.t("radio_noally"))
+            return
+        if self.ticks - p.last_radio < RULES["radio_gap"]:
+            return
+        p.last_radio = self.ticks
+        text = "[%s] %s" % (self.house(p.slot), self.theme["radio"][n - 1])
+        p.msgs.append(text)
+        q = self.players.get(p.ally)
+        if q:
+            q.msgs.append(text)
 
     # ---- one tick ----
 
@@ -385,15 +555,31 @@ class Game:
             return
         self.moons()
         self.respawns()
+        if not self.phantoms and self.ticks - self.round_start >= RULES["phantoms_after"]:
+            self.phantoms_rise()
         order = sorted(self.players.values(), key=lambda p: (p.slot - self.ticks) % MAX_PLAYERS)
         for p in order:                                 # a different player goes first each tick
             self.move_player(p)
+            if self.round_end:
+                return
         if self.ticks % 2 == 0:                         # guardians: half speed
             for g in self.guardians:
                 self.move_guardian(g)
+        if self.ticks % RULES["phantom_rest"]:
+            for ph in self.phantoms:
+                self.move_phantom(ph)
+        self.siege()
         for p in self.players.values():
             if p.rune and self.ticks >= p.rune_until:
                 p.rune = None
+            if p.bounty_until and self.ticks >= p.bounty_until:
+                p.bounty_until = 0
+                self.player_kind(p)
+        for target, (frm, until) in list(self.offers.items()):
+            if self.ticks > until:
+                del self.offers[target]
+                if frm in self.players:
+                    self.players[frm].msgs.append(self.t("pact_expired", house=self.house(target)))
 
     def move_player(self, p):
         # STEP (a key press) wins over MOVE (a held joystick) and is used up by one step
@@ -420,7 +606,8 @@ class Game:
             return False
         other = self.figure_at(nx, ny)
         if other is not None:                           # bumping into someone is an attack
-            self.attack(p, other)
+            if not self.allies(p, other):               # ... unless it is your ally
+                self.attack(p, other)
             p.waited = 0
             return False
         p.waited += 1
@@ -435,13 +622,24 @@ class Game:
         x, y = p.fig.x, p.fig.y
         tile = self.map[y][x]
         if self.carrier is None and (x, y) == (self.core.x, self.core.y):
-            self.carrier = p
-            self.broadcast(self.t("core_taken", name=p.name))
-            p.msgs.append(self.t("burden"))
-            self.event("CORE_TAKEN", self.t("core_taken", name=p.name), p.slot)
-        if self.carrier is p and tile == HOME + p.slot - 1:
-            self.victory(p)
-            return
+            if self.sealed():
+                if len(p.sigils) >= RULES["sigils"]:
+                    self.open_seal()
+                    text = self.t("seal_broken", name=p.name)
+                    self.broadcast(text)
+                    self.event("SEAL_OPEN", text, p.slot)
+                else:
+                    p.msgs.append(self.t("sealed", n=len(p.sigils), of=RULES["sigils"]))
+            if not self.sealed():
+                self.carrier = p
+                self.broadcast(self.t("core_taken", name=p.name))
+                p.msgs.append(self.t("burden"))
+                self.event("CORE_TAKEN", self.t("core_taken", name=p.name), p.slot)
+        if self.carrier is p and tile == HOME + p.slot - 1 and not self.hold:
+            self.hold = (p.slot, self.ticks + RULES["hold"])
+            text = self.t("siege", house=self.house(p.slot), n=RULES["hold"])
+            self.broadcast(text)
+            self.event("SIEGE", text, p.slot)
         if tile == MOONGATE:
             self.warp(p)
         elif tile == SHRINE and p.fig.hp <= RULES["shrine_hp"]:
@@ -450,6 +648,18 @@ class Game:
                 p.rune, p.rune_until = "DEF", self.ticks + RULES["shield"]
             p.msgs.append(self.t("shrine"))
             self.event("SHRINE", self.t("shrine_event", name=p.name), p.slot)
+
+    def siege(self):
+        """The carrier must hold the core on their home floor for RULES['hold'] ticks."""
+        if not self.hold:
+            return
+        slot, until = self.hold
+        c = self.carrier
+        if c is None or c.slot != slot or self.map[c.fig.y][c.fig.x] != HOME + slot - 1:
+            self.hold = None
+            self.broadcast(self.t("siege_broken", house=self.house(slot)))
+        elif self.ticks >= until:
+            self.victory(c)
 
     def warp(self, p):
         gates = self.gates + ([self.third[:2]] if self.third else [])
@@ -464,6 +674,14 @@ class Game:
     def attack(self, attacker, target):
         if isinstance(target, Player) and target.away_since is not None:
             return                                      # a hero who is away is protected
+        if isinstance(target, Phantom):
+            if isinstance(attacker, Player):
+                attacker.msgs.append(self.t("phantom_immune"))
+            return
+        if self.rng.randrange(100) >= RULES["hit"]:
+            if isinstance(attacker, Player):
+                attacker.msgs.append(self.t("missed"))
+            return
         dmg = RULES["damage"] if isinstance(attacker, Player) else attacker.damage
         rune = target.rune if isinstance(target, Player) else None
         if rune in ("DEF", "BOTH"):
@@ -482,6 +700,9 @@ class Game:
                     rune = "BOTH"
                 by.rune, by.rune_until = rune, self.ticks + RULES["rune"]
                 by.msgs.append(self.t("rune", guardian=gname, rune=self.theme["runes"][target.rune]))
+                if target.fig.kind not in by.sigils:
+                    by.sigils.add(target.fig.kind)
+                    by.msgs.append(self.t("sigil", guardian=gname, n=len(by.sigils), of=RULES["sigils"]))
                 self.event("GUARDIAN_SLAIN", self.t("slain", guardian=gname, name=by.name), by.slot, target.name)
             return
         # a hero falls
@@ -495,6 +716,13 @@ class Game:
             self.save_scores()
             self.broadcast(self.t("duel", winner=by.name, loser=target.name))
             self.event("PVP_DUEL", self.t("duel", winner=by.name, loser=target.name), by.slot, target.slot)
+            if target.bounty_until > self.ticks:        # the bounty: both runes for the hunter
+                target.bounty_until = 0
+                self.player_kind(target)
+                by.rune, by.rune_until = "BOTH", self.ticks + RULES["rune"]
+                text = self.t("bounty_claimed", name=by.name, traitor=target.name)
+                self.broadcast(text)
+                self.event("BOUNTY", text, by.slot, target.slot)
         else:
             gname = self.theme["guardians"][by.name]
             self.broadcast(self.t("killed", guardian=gname, name=target.name))
@@ -507,21 +735,37 @@ class Game:
         self.event("CORE_DROPPED", self.t("core_dropped"), p.slot)
 
     def victory(self, p):
-        self.scores["wins"][p.slot - 1] += 1
+        """The siege held: the carrier's house wins, and with it their ally's house."""
+        winners = [p.slot] + ([p.ally] if p.ally else [])
+        for slot in winners:
+            self.scores["wins"][slot - 1] += 1
         self.save_scores()
-        text = self.t("victory", house=self.house(p.slot), name=p.name)
+        if p.ally:
+            text = self.t("victory_pact", a=self.house(p.slot), b=self.house(p.ally))
+        else:
+            text = self.t("victory", house=self.house(p.slot), name=p.name)
         self.broadcast(text)
-        self.event("VICTORY", text, p.slot)
-        self.note("win   P%d %s" % (p.slot, p.name))
+        self.event("VICTORY", text, p.slot, p.ally)
+        self.note("win   P%s %s" % ("+P".join(map(str, winners)), p.name))
         self.round_end = self.ticks + RULES["round_pause"]
+        self.hold = None
 
     def new_round(self):
         self.round_end = None
         self.round += 1
+        self.round_start = self.ticks
         self.carrier = None
-        self.core.x, self.core.y = self.w // 2, self.h // 2
+        self.hold = None
+        self.phantoms = []
+        self.offers = {}
+        self.core.x, self.core.y = self.cx, self.cy
+        if self.map[self.cy][self.cx] != ALTAR:
+            self.set_tile(self.cx, self.cy, ALTAR)      # sealed again
+        self.moon_open = False
         for p in self.players.values():
             p.dead_until, p.rune, p.waited, p.dir, p.step = 0, None, 0, "N", None
+            p.sigils, p.ally, p.bounty_until, p.pick_house_until = set(), None, 0, 0
+            self.player_kind(p)
             p.fig.hp = p.fig.hpmax
             p.fig.x, p.fig.y = -1, -1                   # off the map while the others are placed
         for p in self.players.values():
@@ -552,35 +796,67 @@ class Game:
     def move_guardian(self, g):
         if g.dead_until:
             return
-        cx, cy = self.w // 2, self.h // 2
         leash = RULES["dragon_leash"] if g.fig.kind == KIND_DRAGON else None
         target, best = None, RULES["chase"] + 1
         for p in self.alive_players():
             if p.away_since is not None or self.map[p.fig.y][p.fig.x] >= HOME:
                 continue                                # away, or safe in a citadel
             d = max(abs(p.fig.x - g.fig.x), abs(p.fig.y - g.fig.y))
-            if leash and max(abs(p.fig.x - cx), abs(p.fig.y - cy)) > leash:
+            if leash and max(abs(p.fig.x - self.cx), abs(p.fig.y - self.cy)) > leash:
                 continue
             if d < best:
                 target, best = p, d
         if target and abs(target.fig.x - g.fig.x) + abs(target.fig.y - g.fig.y) == 1:
             self.attack(g, target)
             return
+        self.walk_towards(g.fig, target.fig if target else None, leash)
+
+    def walk_towards(self, f, target, leash=None):
+        """One step for a guardian or phantom: towards target, or wandering without one. Never
+        into a citadel, onto a moon gate or onto the core."""
         moves = list(DIRS.values())
         self.rng.shuffle(moves)
-        if target:                                      # towards the hero first
-            moves.sort(key=lambda d: abs(target.fig.x - g.fig.x - d[0]) + abs(target.fig.y - g.fig.y - d[1]))
+        if target:
+            moves.sort(key=lambda d: abs(target.x - f.x - d[0]) + abs(target.y - f.y - d[1]))
         for dx, dy in moves:
-            nx, ny = g.fig.x + dx, g.fig.y + dy
+            nx, ny = f.x + dx, f.y + dy
             if not (dx or dy):
                 if target:
                     continue
                 return                                  # wandering: standing still is fine
             if (self.walkable(nx, ny) and self.map[ny][nx] < HOME and self.map[ny][nx] != MOONGATE
                     and not self.figure_at(nx, ny) and (nx, ny) != (self.core.x, self.core.y)
-                    and not (leash and max(abs(nx - cx), abs(ny - cy)) > leash)):
-                g.fig.x, g.fig.y = nx, ny
+                    and not (leash and max(abs(nx - self.cx), abs(ny - self.cy)) > leash)):
+                f.x, f.y = nx, ny
                 return
+
+    # ---- the aether phantoms ----
+
+    def phantoms_rise(self):
+        """Sudden death: the seal breaks, and phantoms hunt the carrier of the core."""
+        self.open_seal()
+        cx, cy = self.core_pos()
+        for fid in self.phantom_ids:
+            for _ in range(200):
+                x, y = self.random_free()
+                if max(abs(x - cx), abs(y - cy)) >= 10 and self.map[y][x] < HOME:
+                    break
+            self.phantoms.append(Phantom(fid, x, y))
+        text = self.t("phantoms")
+        self.broadcast(text)
+        self.event("PHANTOMS", text)
+        self.note("phantoms rise")
+
+    def move_phantom(self, ph):
+        c = self.carrier
+        if c and abs(c.fig.x - ph.fig.x) + abs(c.fig.y - ph.fig.y) == 1 \
+                and self.map[c.fig.y][c.fig.x] < HOME and c.away_since is None:
+            self.attack(ph, c)
+            return
+        target = c.fig if c else self.core              # the core lies free: they gather round it
+        if not c and max(abs(self.core.x - ph.fig.x), abs(self.core.y - ph.fig.y)) <= 2:
+            return
+        self.walk_towards(ph.fig, target)
 
     # ---- the two moons ----
 
@@ -593,8 +869,14 @@ class Game:
         if self.ticks % phase_ticks:
             return
         step = self.ticks // phase_ticks
-        self.solis = (0, 1, 2, 1)[step % 4]             # NEU, HALB, VOLL, HALB
-        self.lunaris = step % 3                         # NEU, HALB, VOLL
+        self.solis = (0, 1, 2, 1)[step % 4]             # NEW, HALF, FULL, HALF
+        self.lunaris = step % 3                         # NEW, HALF, FULL
+        if self.moon_open:                              # the full moon is over: the seal closes
+            self.moon_open = False
+            if self.carrier is None and (self.core.x, self.core.y) == (self.cx, self.cy) \
+                    and not self.phantoms and self.map[self.cy][self.cx] != ALTAR:
+                self.set_tile(self.cx, self.cy, ALTAR)
+                self.broadcast(self.t("seal_closes"))
         # the two moon gates move to new places
         new = []
         for x, y in self.gates:
@@ -602,7 +884,7 @@ class Game:
         for _ in self.gates:
             while True:
                 x, y = self.random_free()
-                if (x, y) not in new and abs(x - self.w // 2) + abs(y - self.h // 2) > 4:
+                if (x, y) not in new and abs(x - self.cx) + abs(y - self.cy) > 4:
                     break
             self.under[(x, y)] = self.map[y][x]
             self.set_tile(x, y, MOONGATE)
@@ -610,12 +892,16 @@ class Game:
         self.gates = new
         self.eclipse = self.solis == 0 and self.lunaris == 0
         if self.solis == 2 and self.lunaris == 2 and not self.third:
-            x, y = self.free_near(self.w // 2 + 2, self.h // 2)
+            x, y = self.free_near(self.cx + 2, self.cy)
             self.under[(x, y)] = self.map[y][x]
             self.set_tile(x, y, MOONGATE)
             self.third = (x, y, self.ticks + RULES["full_moon_portal"])
             self.broadcast(self.t("full_moon"))
             self.event("FULL_MOON", self.t("full_moon"))
+            if self.sealed():                           # the full moon opens the seal for a while
+                self.open_seal()
+                self.moon_open = True
+                self.broadcast(self.t("seal_moon"))
         elif self.eclipse:
             self.broadcast(self.t("eclipse"))
             self.event("ECLIPSE", self.t("eclipse"))
@@ -632,8 +918,9 @@ class Game:
         return ox, oy
 
     def visible(self, p, f):
-        """Decision 13 plus the rules: forest hides heroes, the eclipse shrinks the view."""
-        if f is p.fig:
+        """Decision 13 plus the rules: forest hides heroes, the eclipse shrinks the view. An ally
+        is always visible inside the viewport."""
+        if f is p.fig or (p.ally and f.id == p.ally):
             return True
         dx, dy = abs(f.x - p.fig.x), abs(f.y - p.fig.y)
         if self.eclipse and (dx > RULES["eclipse_view"][0] or dy > RULES["eclipse_view"][1]):
@@ -649,9 +936,11 @@ class Game:
             self.core.x, self.core.y = self.carrier.fig.x, self.carrier.fig.y
         figs += [p.fig for p in self.alive_players()]
         figs += [g.fig for g in self.guardians if not g.dead_until]
+        figs += [ph.fig for ph in self.phantoms]
         return figs
 
     def status(self, p):
+        """The eight status fields (docs/rules.md, status bar), at most 18 characters each."""
         s, th = self.theme["status"], self.theme
         f = p.fig
         if p.dead_until:
@@ -665,20 +954,32 @@ class Game:
         if self.carrier is p:
             core = "%s: %s" % (s["core"], s["you"])
         else:
-            cx, cy = self.core_pos()
-            dx, dy = cx - f.x, cy - f.y
-            if dx == 0 and dy == 0:
-                core = "%s: %s" % (s["core"], s["here"])
-            else:
-                i = int(round(math.atan2(-dy, dx) / (math.pi / 4))) % 8
-                core = "%s: %s (%d)" % (s["core"], th["compass"][i], max(abs(dx), abs(dy)))
+            core = "%s: %s" % (s["core"], self.compass(f, *self.core_pos()) or s["here"])
         phases = th["phases"]
-        last = s["round_end"] if self.round_end else "X %d Y %d" % (f.x, f.y)
-        if self.eclipse and not self.round_end:
-            last = s["eclipse"]
-        fields = ["%s: %s" % (s["hero"], self.house(p.slot)), hp, rune, core,
-                  "%s: %s" % (s["solis"], phases[self.solis]),
-                  "%s: %s" % (s["lunaris"], phases[self.lunaris]),
+        if self.eclipse:
+            moons = "%s: %s" % (s["moons"], s["eclipse"])
+        else:
+            moons = "%s: %s/%s" % (s["moons"], phases[self.solis], phases[self.lunaris])
+        if self.sealed():
+            letters = [th["guardians"][GUARDIANS[k][0]][0] if k in p.sigils else "-" for k in GUARDIANS]
+            seal = "%s: %s" % (s["sigils"], " ".join(letters))
+        else:
+            seal = "%s: %s" % (s["seal"], s["open"])
+        if self.round_end:
+            last = s["round_end"]
+        elif self.hold:
+            last = "%s: %s %d" % (s["hold"], self.house(self.hold[0]), max(0, self.hold[1] - self.ticks))
+        elif p.bounty_until > self.ticks:
+            last = "%s %d" % (s["bounty"], p.bounty_until - self.ticks)
+        elif p.ally and p.ally in self.players:
+            q = self.players[p.ally]
+            where = s["dead"] if q.dead_until else (self.compass(f, q.fig.x, q.fig.y) or s["here"])
+            last = "%s: %s" % (s["ally"], where)
+        elif self.phantoms:
+            last = s["phantoms"]
+        else:
+            last = "X %d Y %d" % (f.x, f.y)
+        fields = ["%s: %s" % (s["hero"], self.house(p.slot)), hp, rune, core, moons, seal,
                   "%s: %d" % (s["wins"], self.scores["wins"][p.slot - 1]), last]
         return [x[:18] for x in fields]
 
@@ -716,18 +1017,25 @@ class Game:
     def web_state(self, port):
         now = time.monotonic()
         cx, cy = self.core_pos()
+        th = self.theme
         return {
             "port": port, "tick": self.tick_ms, "counter": self.counter, "round": self.round,
             "round_end": self.round_end is not None, "eclipse": self.eclipse,
-            "solis": self.theme["phases"][self.solis], "lunaris": self.theme["phases"][self.lunaris],
-            "houses": self.theme["houses"], "scores": self.scores,
-            "core": {"x": cx, "y": cy, "carrier": self.carrier.slot if self.carrier else None},
+            "solis": th["phases"][self.solis], "lunaris": th["phases"][self.lunaris],
+            "houses": th["houses"], "scores": self.scores,
+            "core": {"x": cx, "y": cy, "carrier": self.carrier.slot if self.carrier else None,
+                     "sealed": self.sealed()},
+            "hold": {"house": self.hold[0], "left": max(0, self.hold[1] - self.ticks)} if self.hold else None,
             "guardians": [{"x": g.fig.x, "y": g.fig.y, "kind": g.name, "hp": g.fig.hp, "hpmax": g.fig.hpmax}
                           for g in self.guardians if not g.dead_until],
+            "phantoms": [{"x": ph.fig.x, "y": ph.fig.y} for ph in self.phantoms],
+            "pacts": sorted({tuple(sorted((p.slot, p.ally))) for p in self.players.values() if p.ally}),
             "players": [{"slot": p.slot, "name": p.name, "platform": p.platform, "house": self.house(p.slot),
                          "x": p.fig.x, "y": p.fig.y, "hp": p.fig.hp, "hpmax": p.fig.hpmax,
                          "dir": p.dir, "view": list(self.viewport(p)), "dead": bool(p.dead_until),
-                         "rune": self.theme["runes"][p.rune] if p.rune else None,
+                         "rune": th["runes"][p.rune] if p.rune else None,
+                         "sigils": [th["guardians"][GUARDIANS[k][0]] for k in GUARDIANS if k in p.sigils],
+                         "ally": p.ally, "bounty": p.bounty_until > self.ticks,
                          "away": None if p.away_since is None else int(now - p.away_since)}
                         for p in sorted(self.players.values(), key=lambda p: p.slot)],
             "log": self.log[-8:],

@@ -39,7 +39,7 @@ So the "receiving" and "the match" parts of `quest.c` can be taken over almost u
 
 ## A real recording
 
-This is what a session looks like, recorded on 2026-11-28 against the server prototype with a 20×20 map (`--size 20`). The client logged in as `HELLO PYTHON DEMO TEST`.
+This is what a session looks like, recorded on 2026-11-28 against the server prototype with a 20×20 map (`--size 20`), still with the old 250 ms tick and the rules v1 status bar (since rules v2 field 4 shows both moons and field 5 the sigils; the bytes work the same way). The client logged in as `HELLO PYTHON DEMO TEST`.
 
 ```
 Server -> client, text:
@@ -151,6 +151,8 @@ Texts in `STATUS` and `MSG` are printable upper-case ASCII; the German texts (`-
 | | | 4 | aether core |
 | | | 5 | skeleton |
 | | | 6 | dragon |
+| | | 7 | player with a bounty on their head: draw `!` instead of the number |
+| | | 8 | aether phantom |
 
 The client draws an unknown kind with a substitute character; it does not abort.
 
@@ -175,6 +177,7 @@ Use exactly this calculation: the server computes the same viewport to decide wh
 |---|---|---|---|---|---|---|
 | 0x00 | grass | `..` | | 0x05 | moon gate | `OO` |
 | 0x01 | wall | `##` | | 0x06 | shrine | `++` |
+| | | | | 0x07 | altar (the sealed core) | `%%` |
 | 0x02 | swamp | `~~` | | 0x08–0x0B | home floor of house 1–4 | `::` |
 | 0x03 | forest | `TT` | | other | unknown | `??` |
 | 0x04 | mountain | `^^` | | | | |
@@ -194,10 +197,16 @@ All the client sends are short text lines with CR LF:
 | `MOVE <U\|D\|L\|R>` | the joystick is pushed in a direction | the hero takes one step in that direction every tick until `MOVE N` comes |
 | `MOVE N` | the joystick is let go | stand still |
 | `STEP <U\|D\|L\|R>` | a key was pressed | exactly one step at the next tick |
+| `KEY <c>` | one of the keys `P Y N X 1 2 3 4` was pressed | the server decides what it means: pact offer (`P` then `1`–`4`), yes/no, break, radio message |
+| `FIRE` | the fire button was let go without a direction | yes to a pact offer |
+| `FIRE <U\|D\|L\|R>` | fire held and the stick pushed | points at a house: pact offer, or with an ally a radio message |
+| `FIRE HOLD` | fire held for 3 s without a direction | break the pact |
 | `PING` | nothing sent for 5 s | nothing; only shows that the client is still there |
 | `BYE` | the player quits | the figure disappears at once, no hold |
 
-Walking into an enemy or a guardian attacks it; there is no separate command for that.
+Walking into an enemy or a guardian attacks it; there is no separate command for that. While fire is held, the stick does not walk: the client sends `MOVE N` (if it was walking) and then `FIRE <dir>` once.
+
+The client never needs to know what a key means in the game. That is decision 20: it keeps the clients small, and new rules need no client changes. What happened comes back as messages and status fields.
 
 **Send `MOVE` only on change**, not on every pass of the main loop. The server treats more than 20 lines per tick as a flood and drops the connection.
 
@@ -208,7 +217,7 @@ Walking into an enemy or a guardian attacks it; there is no separate command for
 | | Client | Server |
 |---|---|---|
 | after 5 s without a line of its own | sends `PING` | |
-| after 10 s without a byte from the server | the connection counts as gone (the server sends every 250 ms otherwise) | |
+| after 10 s without a byte from the server | the connection counts as gone (the server sends every tick, 600 ms, otherwise) | |
 | after 15 s without a line from the client | | the figure counts as away and is held for 60 s |
 | after a lost connection | reconnect every 2 s, up to 30 times; append `- <TOKEN>` to `HELLO` | recognises the token, gives back the same figure, sends `MAP` and `START` again |
 | after `BYE` | forget the token: next time you are a new player | the figure is gone at once |

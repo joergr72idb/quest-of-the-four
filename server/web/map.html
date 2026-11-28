@@ -82,7 +82,7 @@
 const cv = document.getElementById("map"), g = cv.getContext("2d");
 const S = 16;                                     // pixels per cell on the canvas
 let map = null, W = 0, H = 0, lastEvent = 0, offline = false, bannerTimer = 0;
-const GUARD = { orc: "orc", skeleton: "skeleton", dragon: "dragon" };
+const GUARD = { orc: "orc", skeleton: "skeleton", dragon: "dragon" };   // st.guardians kind -> sprite
 
 async function loadMap() {
   const m = await (await fetch("/api/map")).json();
@@ -106,13 +106,23 @@ function drawMap(st) {
   }
   // the core, glowing when it lies free
   const k = st.core;
-  if (!k.carrier) {
-    g.fillStyle = "rgba(255,180,60,.45)";
+  if (!k.carrier) {                               // violet while sealed on its altar
+    g.fillStyle = k.sealed ? "rgba(160,130,255,.45)" : "rgba(255,180,60,.45)";
     g.beginPath(); g.arc(k.x * S + S / 2, k.y * S + S / 2, S * 1.1, 0, 7); g.fill();
     Q.draw(g, Q.sprite("core"), k.x * S, k.y * S, S, S);
   }
   for (const f of st.guardians)
     Q.draw(g, Q.sprite(GUARD[f.kind]), f.x * S, f.y * S, S, S);
+  for (const f of st.phantoms)
+    Q.draw(g, Q.sprite("phantom"), f.x * S, f.y * S, S, S);
+  // pact lines between allied heroes
+  for (const [a, b] of st.pacts) {
+    const pa = st.players.find(p => p.slot === a), pb = st.players.find(p => p.slot === b);
+    if (!pa || !pb || pa.dead || pb.dead) continue;
+    g.strokeStyle = "#f5c542"; g.lineWidth = 2; g.setLineDash([4, 4]);
+    g.beginPath(); g.moveTo(pa.x * S + S / 2, pa.y * S + S / 2); g.lineTo(pb.x * S + S / 2, pb.y * S + S / 2);
+    g.stroke(); g.setLineDash([]);
+  }
   for (const p of st.players) {
     if (p.dead) continue;
     g.globalAlpha = p.away === null ? 1 : 0.4;
@@ -123,6 +133,10 @@ function drawMap(st) {
       g.beginPath(); g.arc(p.x * S + S / 2, p.y * S + S / 2, S * 1.1, 0, 7); g.stroke();
     }
     Q.draw(g, Q.sprite(k.carrier === p.slot ? "hero_core" : "hero", p.slot), p.x * S, p.y * S, S, S);
+    if (p.bounty) {                               // a bounty on their head
+      g.fillStyle = "#d02020"; g.font = "bold 14px serif";
+      g.fillText("!", p.x * S + S - 2, p.y * S + 2);
+    }
     g.globalAlpha = 1;
   }
   if (st.eclipse) {                               // the eclipse darkens the cloth
@@ -155,6 +169,8 @@ function drawPanels(st) {
     pg.fillStyle = "#fff8e8"; pg.fillRect(0, 0, 40, 40);
     Q.draw(pg, Q.sprite(st.core.carrier === s ? "hero_core" : "hero", s), 4, 4, 32, 32);
     const tags = [p.dead ? "fallen" : "", p.rune ? p.rune : "", st.core.carrier === s ? "carries the core" : "",
+                  p.ally ? "pact with " + Q.house(p.ally) : "", p.bounty ? "bounty!" : "",
+                  ...p.sigils.map(n => "sigil: " + n.toLowerCase()),
                   p.away !== null ? "away " + p.away + " s" : ""].filter(Boolean)
                  .map(t => `<span class="tag">${esc(t)}</span>`).join("");
     div.appendChild(pic);
@@ -173,7 +189,7 @@ function drawPanels(st) {
     const mg = c.getContext("2d");
     mg.fillStyle = name === "Solis" ? "#f5c542" : "#cfd6ff";
     mg.beginPath(); mg.arc(14, 14, 12, 0, 7); mg.fill();
-    const lit = { NEU: 0, HALB: 0.5, VOLL: 1 }[phase] ?? 0.5;
+    const lit = [0, 0.5, 1][Q.theme.phases.indexOf(phase)] ?? 0.5;
     if (lit < 1) {                                // the dark part
       mg.fillStyle = "#3b2a1a";
       mg.beginPath(); mg.arc(14 + 24 * lit, 14, 12, 0, 7); mg.fill();
@@ -185,7 +201,10 @@ function drawPanels(st) {
   if (st.eclipse) document.getElementById("moons").insertAdjacentHTML("beforeend", "<b>Eclipse!</b>");
 
   document.getElementById("sub").textContent =
-    `Round ${st.round}` + (st.round_end ? " · the round ends" : "") + ` · ${W}×${H} cells`;
+    `Round ${st.round}` + (st.round_end ? " · the round ends" : "") +
+    (st.hold ? ` · house ${Q.house(st.hold.house)} holds the core (${st.hold.left})` : "") +
+    (st.core.sealed ? " · the core is sealed" : "") + (st.phantoms.length ? " · the phantoms hunt" : "") +
+    ` · ${W}×${H} cells`;
 }
 
 async function events() {
@@ -194,7 +213,8 @@ async function events() {
   for (const e of list) {
     lastEvent = e.id;
     log.insertAdjacentHTML("afterbegin", `<div>${esc(e.time)} · ${esc(e.text)}</div>`);
-    if (["VICTORY", "CORE_TAKEN", "FULL_MOON", "ECLIPSE", "ROUND_START"].includes(e.type)) banner(e.text);
+    if (["VICTORY", "CORE_TAKEN", "FULL_MOON", "ECLIPSE", "ROUND_START", "PACT", "BETRAYAL", "BOUNTY",
+         "SEAL_OPEN", "SIEGE", "PHANTOMS"].includes(e.type)) banner(e.text);
   }
   while (log.children.length > 8) log.lastChild.remove();
 }

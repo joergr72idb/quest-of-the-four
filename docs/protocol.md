@@ -1,6 +1,6 @@
 # Quest Protocol 1
 
-Status: **draft**. Decided (2026-11-28): the basic approach, tick length, ports, the layout of the binary frames, the map format, the viewport, the cell width, the player's position, which figures the server sends, lost connections and the tile list. Still open are the individual game frames, because they depend on the rules. This file is the source of truth for the protocol, not the code of any client.
+Status: **draft**. Decided (2026-11-28): the basic approach, tick length, ports, the layout of the binary frames, the map format, the viewport, the cell width, the player's position, which figures the server sends, lost connections, the tile list and the input for pacts and radio messages. This file is the source of truth for the protocol, not the code of any client.
 
 If you want to write a client: [`client-guide.md`](client-guide.md) explains the protocol step by step, with a real byte dump.
 
@@ -14,7 +14,7 @@ The name is deliberately not "Protocol 2". In `retro-game-battle`, "Protocol 2" 
 | 2 | Framing | **Text handshake, then binary** | Handshake, lobby and end of the game as text lines like in Protocol 1, testable with telnet. Game state as binary frames, because at 9600 baud every byte counts. |
 | 3 | What does the server send per tick? | **The map once, then only figures** | The client gets the map once per match and scrolls by itself. Per tick only the figures, status bar and messages come. |
 | 4 | Anti-bot in the protocol | **Only `HELLO` in v1**, protection on the server | Rate limits, IP bans and plausibility checks on the server. `CHALLENGE`/`AUTH` with CRC16 would only stop beginners when the source is open. A handshake can come later as its own protocol version. |
-| 5 | Tick length | **250 ms by default, the server announces it in `START`** | Measured in `retro-game-battle`: all four TCP clients keep up with 250 ms. At 9600 baud that leaves about 240 bytes per tick; about 110 are needed. Because clients read the value from `START` instead of building it in, it can be raised later if the QL, PDP-11 or CP/M can't keep up. |
+| 5 | Tick length | **600 ms by default** (revised 2026-11-28, was 250 ms), **the server announces it in `START`** | 250 ms was what the clients can do (measured in `retro-game-battle`: all four TCP clients keep up with it). But the game played too fast for a tribute to the classic tile RPGs, where every step is a decision; 600 ms is about the pace of a turn there (rules v2). At 9600 baud a 600 ms tick leaves about 570 bytes; about 110 are needed. Clients follow the `TICK` frames, so the server can use any length (`--tick`). |
 | 6 | Ports | **TCP 6540** for the retro clients, **8540** for WebSocket. Both can be set on the server; the clients default to 6540, which can be changed | 6502 is already used three times (`retro-game-battle`, Retro Tron Battle, Blues BBS), 6503–6520, 6602, 8000/8001, 8080, 8765 and 9997/9998 by tests and emulators. 6540/8540 is used by none of our projects, so Quest can run on the same machine as the others, e.g. at the fair. |
 | 7 | Binary frames | **Header `[type][length]`, little-endian, no checksum, a `TICK` frame at the end of each tick** | See [Binary frames](#binary-frames). |
 | 8 | Map size | **At most 64×64; width and height are in the `MAP` line** | 4 KB fit into every client next to fujinet-lib or the M4 lib, and take about 4 s at 9600 baud. Smaller maps work without changing the clients. |
@@ -26,9 +26,10 @@ The name is deliberately not "Protocol 2". In `retro-game-battle`, "Protocol 2" 
 | 14 | How the server notices a lost connection | **`PING` after 5 s without a line of its own; after 15 s of silence the client counts as gone** | Clients send `MOVE` only on change, so a player standing still is silent. A silent WLAN dropout often reaches TCP only after minutes, and on the QL, PDP-11 and CP/M the bridge keeps the connection even when the computer is off. The other way round, for the client: 10 s without a byte from the server (which sends every tick) means the connection is gone. |
 | 15 | What happens to the figure | **Held for 60 s, then removed**; `BYE` removes it at once | The figure stays where it is and is marked as away; if the player comes back in time, they play on. How "protected" looks in the game comes with the rules. Whoever leaves with `BYE` wants to leave: no hold. |
 | 16 | How a returning player is recognised | **Token from `START`**, sent back in `HELLO` when reconnecting | Name and platform are not unique (two `ATARIXL`s). The client keeps the token in RAM; it is only lost when the program restarts. An expired or unknown token means: a new player. |
-| 17 | Tiles (tile list) | **0x00 grass, 0x01 citadel wall, 0x02 swamp, 0x03 forest, 0x04 mountain, 0x05 moon gate, 0x06 shrine, 0x08–0x0B home floor of houses 1–4** (see [Tiles](#tiles)) | The terrain list from the concept paper (version 4, section 3), without the aether core (decision 18) and with the home floor added (decision 19). The prototype's deep water is dropped: the mountains already block, and every tile costs its own character on every platform. 0x07 stays free. |
+| 17 | Tiles (tile list) | **0x00 grass, 0x01 citadel wall, 0x02 swamp, 0x03 forest, 0x04 mountain, 0x05 moon gate, 0x06 shrine, 0x07 altar, 0x08–0x0B home floor of houses 1–4** (see [Tiles](#tiles)) | The terrain list from the concept paper (version 4, section 3), without the aether core (decision 18) and with the home floor added (decision 19). The prototype's deep water is dropped: the mountains already block, and every tile costs its own character on every platform. 0x07 was free until the altar of the sealed core came with rules v2 (2026-11-28). |
 | 18 | Aether core: tile or figure? | **Figure**, `FIGURES` kind 4 | The core is carried and drops to the ground at 0 HP. As a figure it moves with its carrier without changing map cells. Like every figure it is visible only in your own viewport (decision 13); the compass in the status bar shows its direction. When carried, it has the same position as the carrier. |
 | 19 | How do you recognise your own citadel? | **A "home floor" tile per house** (0x08 + house − 1) | The clients draw the floor in the house colour (Atari red, C64 blue, Apple green, CPC/QL yellow), terminals with `:`. The core is delivered as soon as its carrier stands on the home floor of their house. The gate is a gap in the wall, not a tile of its own. |
+| 20 | Input for pacts and radio messages | **`KEY <c>` for the keys `P Y N X 1-4`, `FIRE [<dir>\|HOLD]` for the joystick button; the server decides what they mean** | The concept paper wants single keys (`P` + house, `Y`/`N`, `X`, `1`–`4`) and "0 bytes of extra code in the client". A client can't know what `1` means (a house after `P`, otherwise a radio message), so it sends the key and the server, which knows the state, decides. Joystick players get the same with the fire button: the houses sit north, south, west and east, so fire + direction points at a house (pact offer, or with an ally a radio message); fire alone answers yes; fire held 3 s breaks the pact. Messages and the status bar carry the results: **no new frame types** were needed. |
 
 ## Map
 
@@ -56,11 +57,11 @@ Set in decision 17. For each tile the specification defines an ASCII substitute.
 | 0x04 | Mountain | `^` | no | forms passes and narrows |
 | 0x05 | Moon gate | `O` | yes | teleports to the next gate |
 | 0x06 | Shrine | `+` | yes | Blessing of the Architect (heals) |
-| 0x07 | free | | | |
+| 0x07 | Altar | `%` | yes | the sealed core rests on it ([rules](rules.md#the-sealed-core)); becomes swamp when the seal breaks |
 | 0x08–0x0B | Home floor of house 1–4 | `:` | yes | where the core must be delivered; colour of the house |
 | 0x0C–0x7F | free | | | |
 
-Moon gates change their position during the game, and at a double full moon a third gate opens. These are changes of single map cells (`TILES` frame).
+Moon gates change their position during the game, and at a double full moon a third gate opens; the altar turns into swamp when the seal breaks, and back at the start of a round. These are changes of single map cells (`TILES` frame).
 
 Figures (players, guardians, the aether core) are not tiles. They come in their own frame (`FIGURES`) and are drawn over the map.
 
@@ -114,7 +115,7 @@ Every frame has a two-byte header, followed by the payload:
 | 0x11 | `STATUS` | 1–19 | `[field 0–7][text]`: one field of the status bar, ASCII, at most 18 characters. Only on change. On 40×24 screens field n goes to row 17 + n/2, column 0 or 20 ([rules](rules.md#status-bar)) |
 | 0x12 | `MSG` | 1–40 | a message, ASCII, at most 40 characters, for the message rows |
 | 0x13 | `TILES` | 3·n | changed map cells, each `[x][y][tile]` (moving moon gates). Sent to all players regardless of their viewport, so every client keeps an up-to-date map |
-| 0x14–0x7F | game frames | | pact request, radio message, ... come with the next rules |
+| 0x14–0x7F | game frames | | free; pacts and radio messages need none (decision 20) |
 | 0x80–0xFE | reserved | | for later protocol versions |
 | 0xFF | `TEXT` | 0 | text lines again from the next byte on (e.g. `END`) |
 
@@ -134,18 +135,19 @@ The prototype (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`)
 | `START <tick-ms> <player> <token>` | server → client | tick length, your own player number 1–4 and the token (decision 16) |
 | `MOVE <U\|D\|L\|R\|N>` | client → server | for the joystick, only on change; the server moves the figure one step per tick until `N` |
 | `STEP <U\|D\|L\|R>` | client → server | for keys: exactly one step at the next tick (since 2026-11-28). `MOVE D` immediately followed by `MOVE N` would usually arrive within the same tick and move nothing. If a `STEP` is pending, it takes precedence over `MOVE` in that tick |
+| `KEY <P\|Y\|N\|X\|1\|2\|3\|4>` | client → server | a diplomacy key (decision 20): `P` then `1`–`4` offers a pact, `Y`/`N` answers, `X` breaks it, `1`–`4` alone is a radio message to the ally |
+| `FIRE`, `FIRE <U\|D\|L\|R>`, `FIRE HOLD` | client → server | the joystick button (decision 20): alone = yes to an offer; with a direction = the house there (U Atari, D Commodore, L Apple, R Amstrad) gets a pact offer, or with an ally a radio message (U 1, R 2, D 3, L 4); held 3 s without a direction = break the pact. While fire is held the stick does not walk |
 | `PING` | client → server | after 5 s without a line of its own (decision 14) |
 | `BYE` | client → server | end the connection |
 | `ERR FULL`, `ERR EXPECTED HELLO` | server → client | the server closes the connection afterwards |
-| Figure IDs | | 1–4 = players, guardians from 5 on, then the core |
 
-Figure kinds in `FIGURES`: 1 = player, 2 = orc, 3 = player away, 4 = aether core (decision 18), 5 = skeleton, 6 = dragon. When a player carries the core, the core has the same position.
+Figure kinds in `FIGURES`: 1 = player, 2 = orc, 3 = player away, 4 = aether core (decision 18), 5 = skeleton, 6 = dragon, 7 = player with a bounty (shown with `!`), 8 = aether phantom (`W`). When a player carries the core, the core has the same position. Figure IDs: 1–4 the players, then the guardians, the core, the phantoms.
 
-Also in the prototype: no lobby (whoever comes plays at once, up to 4 players), player n belongs to house n and starts in its citadel (house 1 north, 2 south, 3 west, 4 east), rules v1 from [`rules.md`](rules.md).
+Also in the prototype: no lobby (whoever comes plays at once, up to 4 players), player n belongs to house n and starts in its citadel (house 1 north, 2 south, 3 west, 4 east), rules v2 from [`rules.md`](rules.md).
 
 ## Byte budget at 9600 baud
 
-9600 baud is about 960 bytes/s. With a 250 ms tick that leaves about 240 bytes per tick.
+9600 baud is about 960 bytes/s. With the 600 ms tick that leaves about 570 bytes per tick (with the old 250 ms tick, 240).
 
 | Transfer | Size (assumed) | Time at 9600 baud |
 |---|---|---|
@@ -167,7 +169,7 @@ Client -> server, TCP 6540 (text lines, ended with CR or LF):
 Server -> client (text lines):
     WAIT ...                                    lobby, until 4 seats are taken (not in the prototype yet)
     MAP <w> <h> <bytes>                         followed by <bytes> bytes of tile IDs, see Map
-    START <tick-ms> ...                         tick length in ms (default 250); binary frames from here on
+    START <tick-ms> ...                         tick length in ms (default 600); binary frames from here on
 
 Server -> client (binary, after START):
     <type> <length> <payload>                   game frames of a tick
@@ -183,7 +185,5 @@ The client's input (movement, pacts, radio messages) will probably stay text lin
 
 ## Still open
 
-- Game frames for pacts and radio messages
-- Input commands: movement, pact `P`/`Y`/`N`, `X`, radio messages `1`–`4`, mapped onto the joystick
 - Serial-to-TCP bridge for the QL, PDP-11 and CP/M (does everything fit through 9600 baud?)
 - Whether the WebSocket connection (port 8540) carries the same frames

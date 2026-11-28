@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Test client for the Quest server prototype: speaks Quest Protocol 1 like a retro client.
 
-The bots play rules v1 (docs/rules.md): they follow the compass to the aether core, carry it
-home to their citadel and fight whatever stands in the way. Their only knowledge is what a
-retro client gets: the map, the figures in the viewport and the status fields.
+The bots play rules v2 (docs/rules.md): while the core is sealed they hunt guardians for the
+sigils they lack, then follow the compass to the core, carry it home and hold it there; when
+someone else carries it they hunt the carrier (or escort an ally). They offer and answer pacts,
+now and then break one, and send radio messages, so every rule gets exercised. Their only
+knowledge is what a retro client gets: the map, the figures in the viewport, the status fields
+and the messages.
 
     python3 tools/quest_bot.py                       one bot, plays until Ctrl-C
     python3 tools/quest_bot.py --bots 3              three bots at once
@@ -41,6 +44,21 @@ for _p in [os.path.join(THEME, "theme.json")] + sorted(
 COMPASS = {}                                    # word -> 0-7: E NE N NW W SW S SE, counter-clockwise
 for _t in TEXTS:
     COMPASS.update({word: i for i, word in enumerate(_t.get("compass", []))})
+
+
+HOUSES = TEXTS[0]["houses"]
+SIGIL_KINDS = (2, 5, 6)                         # orc, skeleton, dragon: the order of the SIGILS field
+
+
+def matches(msg, key):
+    """The values of a theme message `key` (any language) if msg is one, else None."""
+    for t in TEXTS:
+        parts = re.split(r"\{(\w+)\}", t["messages"][key])
+        pattern = "".join(re.escape(x) if i % 2 == 0 else "(?P<%s>.*)" % x for i, x in enumerate(parts))
+        m = re.fullmatch(pattern, msg)
+        if m:
+            return m.groupdict()
+    return None
 
 
 def said(msgs, key, slot):
@@ -125,6 +143,31 @@ def compass_target(text, pos, w, h):
     return (min(w - 1, max(0, pos[0] + dx * dist)), min(h - 1, max(0, pos[1] + dy * dist)))
 
 
+def decide(rng, cells, w, h, me, ally, figures, status):
+    """The direction to walk in this tick, from what a client knows."""
+    pos = figures[me][1:]
+    core = next(((x, y) for k, x, y in figures.values() if k == K_CORE), None)
+    carrier = next((fid for fid, (k, x, y) in figures.items() if fid <= 4 and (x, y) == core), None)
+    home = {(i % w, i // w) for i, t in enumerate(cells) if t == HOME + me - 1}
+    if status[3].endswith("!"):                         # CORE: YOU! - carrying it: home, then hold
+        return next_step(cells, w, h, pos, home)
+    if carrier and carrier != me:                       # an ally: escort; anyone else: hunt
+        return next_step(cells, w, h, pos, {core})
+    sigils = status[5].split(": ", 1)[-1].split()
+    if len(sigils) == 3 and all(len(s) == 1 for s in sigils):   # sealed: SIGILS: O - -
+        missing = {k for k, s in zip(SIGIL_KINDS, sigils) if s == "-"}
+        if missing:
+            prey = {(x, y) for k, x, y in figures.values() if k in missing}
+            if prey:
+                return next_step(cells, w, h, pos, prey)
+            if 6 not in missing:                        # roam the land for orcs and skeletons
+                return None
+    if core:
+        return next_step(cells, w, h, pos, {core})
+    tgt = compass_target(status[3], pos, w, h)          # the dragon lives near the core, too
+    return next_step(cells, w, h, pos, {tgt} if tgt else set())
+
+
 async def bot(host, port, name, ticks, seed, flaky=0):
     """Plays like a player: core first, then home. With flaky, drops the connection every
     `flaky` seconds (no BYE) and comes back after 5 s with its token."""
@@ -136,6 +179,12 @@ async def bot(host, port, name, ticks, seed, flaky=0):
     last, seen, figures, msgs, status = None, 0, {}, [], [""] * 8
     last_sent = time.monotonic()
     direction, wander, wander_until = "N", None, 0
+    ally, new_msgs = None, []
+
+    def send(line):
+        nonlocal last_sent
+        writer.write(line.encode() + b"\r\n")
+        last_sent = time.monotonic()
     drop_at = time.monotonic() + flaky if flaky else None
     while ticks == 0 or seen < ticks:
         if drop_at and time.monotonic() > drop_at:
@@ -170,36 +219,46 @@ async def bot(host, port, name, ticks, seed, flaky=0):
             status[payload[0]] = payload[1:].decode("ascii", "replace")
         elif ftype == T_MSG:
             msgs.append(payload.decode("ascii", "replace"))
+            new_msgs.append(msgs[-1])
         elif ftype == T_TICK:
             c = payload[0]
             if last is not None and c != (last + 1) & 0xFF:
                 print("%s: counter jumped %d -> %d" % (name, last, c))
             last, seen = c, seen + 1
+
+            # diplomacy, from the messages of this tick
+            for m in new_msgs:
+                if matches(m, "pact_offer"):
+                    send("KEY Y" if rng.random() < 0.5 else "KEY N")
+                v = matches(m, "pact_made")
+                if v and HOUSES[me - 1] in (v["a"], v["b"]):
+                    ally = HOUSES.index(v["b"] if v["a"] == HOUSES[me - 1] else v["a"]) + 1
+                v = matches(m, "betrayal") or matches(m, "pact_ended")
+                if v and ally and v["house"] in (HOUSES[me - 1], HOUSES[ally - 1]):
+                    ally = None
+            new_msgs.clear()
+            if not ally and rng.random() < 0.01:        # offer a pact: fire towards a house
+                send("FIRE " + rng.choice([d for d, s in zip("UDLR", (1, 2, 3, 4)) if s != me]))
+            elif ally and rng.random() < 0.003:         # now and then: betrayal
+                send("KEY X")
+                ally = None
+            elif ally and rng.random() < 0.02:
+                send("KEY %d" % rng.randint(1, 4))      # a radio message
+
             want = "N"
             if me in figures:                           # missing: fallen, waiting for the respawn
-                pos = figures[me][1:]
-                core = next(((x, y) for k, x, y in figures.values() if k == K_CORE), None)
-                if core == pos:                         # carrying it: home
-                    goals = {(i % w, i // w) for i, t in enumerate(cells) if t == HOME + me - 1}
-                elif core:
-                    goals = {core}
-                else:
-                    tgt = compass_target(status[3], pos, w, h)
-                    goals = {tgt} if tgt else set()
-                if rng.random() < 0.15 and not wander:  # now and then: a detour
-                    wander, wander_until = (rng.randrange(w), rng.randrange(h)), seen + rng.randint(8, 30)
-                if wander and seen < wander_until and core != pos:
-                    goals = {wander}
+                want = decide(rng, cells, w, h, me, ally, figures, status) or rng.choice("UDLR")
+                if rng.random() < 0.1 and not wander:   # now and then: a detour
+                    wander, wander_until = (rng.randrange(w), rng.randrange(h)), seen + rng.randint(5, 15)
+                if wander and seen < wander_until and not status[3].endswith("!"):
+                    want = next_step(cells, w, h, figures[me][1:], {wander}) or want
                 else:
                     wander = None
-                want = next_step(cells, w, h, pos, goals) or rng.choice("UDLR")
             if want != direction:
                 direction = want
-                writer.write(b"MOVE %s\r\n" % direction.encode())
-                last_sent = time.monotonic()
+                send("MOVE " + direction)
             elif time.monotonic() - last_sent > PING_AFTER:
-                writer.write(b"PING\r\n")
-                last_sent = time.monotonic()
+                send("PING")
         elif ftype == T_TEXT:
             print("%s: back to text: %r" % (name, await reader.readline()))
             break

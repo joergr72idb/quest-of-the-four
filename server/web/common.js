@@ -6,7 +6,7 @@ const Q = {
   theme: null,
   tiles: null,
   cache: {},
-  TILE_NAMES: ["grass", "wall", "swamp", "forest", "mountain", "moongate", "shrine", null,
+  TILE_NAMES: ["grass", "wall", "swamp", "forest", "mountain", "moongate", "shrine", "altar",
                "home", "home", "home", "home"],
 
   async load() {
