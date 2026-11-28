@@ -8,3 +8,7 @@ Status: Konzeptphase, noch kein Code.
 
 - [docs/konzept-check-2026-11-26.md](docs/konzept-check-2026-11-26.md): Konzept-Check gegen die GitHub-Basis (Quelle: Claude-Doc https://claude.ai/artifact/11uxuv8fNUb7JCU2iPndGG)
 - Konzeptpapier: fehlt noch, lag nur im claude.ai-Chat „Quest of Four“
+
+## Lizenz
+
+GPL-3.0-or-later, siehe [LICENSE](LICENSE).
