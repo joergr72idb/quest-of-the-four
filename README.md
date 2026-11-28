@@ -2,34 +2,50 @@
 
 4-Spieler-Netzwerkspiel für Retro-Rechner (Atari XL/XE, C64, CPC, Apple IIe, geplant auch QL, PDP-11, CP/M) auf Basis von `retro-game-battle` und den FujiNet-/M4-Devkits.
 
-Status: Konzeptphase. Ein erster Prototyp von Server und Atari-Client läuft (2026-11-28), noch ohne Spielregeln.
+Status: spielbarer Prototyp (2026-11-28). Server mit den Regeln v1, Atari-Client, Python-Bots, zwei Browser-Bildschirme. Bündnisse, Funksprüche, Kopfgeld und Phantome fehlen noch.
 
-## Prototyp
-
-| Server-Übersicht | Atari XL, Ausschnitt 20×17, 2 Zeichen pro Zelle |
+| Atari XL (atari800 + FujiNet-PC) | Die Stoffkarte `/map` im Browser |
 |---|---|
-| ![Server](docs/screenshots/server-view.png) | ![Atari XL](docs/screenshots/atari-tiles.png) |
+| ![Atari XL](docs/screenshots/atari-rules.png) | ![Stoffkarte](docs/screenshots/map-cloth.png) |
 
-Zuschauerseite im Browser (die Rahmen zeigen, was jeder Client sieht):
+## Worum es geht
 
-![Zuschauerseite](docs/screenshots/spectator-web.png)
+Vier Häuser, vier Zitadellen: Atari im Norden, Commodore im Süden, Apple im Westen, Amstrad im Osten. In der Mitte liegt der Äther-Kern im Sumpf. Wer ihn in die eigene Zitadelle trägt, gewinnt die Runde. Unterwegs: Orks, Skelette und ein Drache, die Runen fallen lassen, Schreine, die heilen, und Mondtore, die mit den Phasen der Monde Solis und Lunaris wandern. Alle Regeln: [docs/rules.md](docs/rules.md).
 
-- `server/quest_server.py`: Server-Prototyp, nur Python-Standardbibliothek. TCP 6540, 250-ms-Tick, 64×64-Karte mit den Kacheln aus Entscheidung 17 (vier Zitadellen im Norden, Süden, Westen und Osten, Sumpf mit dem Äther-Kern in der Mitte, Wald, Gebirge, Mondtore, Schreine), bis zu 4 Spieler (Spieler n = Haus n, Start in dessen Zitadelle), 8 Wächter. Noch ohne Regeln. Zeigt im Terminal die ganze Karte mit allen Figuren (`--no-view` für Logzeilen) und im Browser eine Zuschauerseite auf http://127.0.0.1:8541/ mit den Ausschnitten aller Spieler (`--web 0` schaltet sie ab, `--web-host 0.0.0.0` macht sie im LAN erreichbar; der Port ist vorläufig). WebSocket (8540) fehlt noch.
-- `clients/atari/`: Atari-XL-Client, gebaut mit dem Atari-Kit, 2 Zeichen pro Zelle. Siehe [clients/atari/README.md](clients/atari/README.md).
-- `tools/quest_bot.py`: Test-Client in Python. `--bots 3` lässt drei Figuren herumlaufen, `--flaky 45` lässt die erste alle 45 s die Verbindung verlieren und mit ihrem Token zurückkommen, `--check --ticks 20` prüft das Protokoll, `--test-disconnect` den Umgang mit Abbrüchen (Server dafür mit `--silence 3 --hold 5` starten).
+## Mitspielen
+
+Gebraucht werden Python 3 (nur die Standardbibliothek) und für den Atari-Client das Atari-Kit (siehe unten, einmal `tools/setup-linux.sh` bzw. `tools/setup-macos.sh` im Kit).
 
 ```sh
-python3 server/quest_server.py               # Terminal 1 (braucht 64×46 Zeichen und Truecolor)
-python3 tools/quest_bot.py --bots 2          # Terminal 2, optional
-cd clients/atari && make run                 # Terminal 3: Atari in atari800 + FujiNet-PC
+git clone git@github.com:joergr72idb/quest-of-the-four.git && cd quest-of-the-four
+python3 server/quest_server.py                 # Terminal 1: der Server (Übersicht im Terminal, braucht 64x46 Zeichen)
+python3 tools/quest_bot.py --bots 3            # Terminal 2: drei Bots als Gegner (optional)
+cd clients/atari && make run                   # Terminal 3: Atari in atari800, Joystick = Cursortasten + Leertaste
 ```
 
-Die Nachrichten, die der Prototyp über die Entscheidungen hinaus benutzt, stehen in [docs/protocol.md](docs/protocol.md) unter „Im Prototyp (vorläufig)“.
+Im Browser:
+
+- http://127.0.0.1:8541/map: die Stoffkarte mit Kriegs-Barometer, Champions und Monden
+- http://127.0.0.1:8541/chronicle: die Chronik, zeigt jedes Ereignis als Pixel-Szene, mit Ton (einmal klicken)
+
+Im LAN mit mehreren Rechnern: den Server mit `--web-host 0.0.0.0` starten und den Atari-Client mit `make SERVER=<IP des Servers>` bauen. Auf einem echten Atari mit FujiNet: `quest.xex` auf die SD-Karte kopieren und booten.
+
+Bedienung am Atari: Joystick oder CTRL+Pfeiltasten. Laufen, in Gegner hineinlaufen = angreifen, über den Kern laufen = aufheben. **Q** beendet.
+
+## Was im Repo steckt
+
+- `server/quest_server.py`: der Server, nur Python-Standardbibliothek. TCP 6540, 250-ms-Tick, 64×64-Karte (`--size 33` für die Messe-Arena). Zeigt im Terminal die ganze Karte (`--no-view` für Logzeilen), im Browser `/map` und `/chronicle` (Port 8541, `--web 0` schaltet sie ab). Das Kriegs-Barometer liegt in `server/data/`. WebSocket (8540) fehlt noch.
+- `server/game.py`: die Regeln v1, alle Zahlen in `RULES` und `GUARDIANS`.
+- `themes/aetheria/`: das Theme-Pack: `theme.json` (alle Texte), `tiles.txt` (die Grafik als lesbares Pixel-Raster, für Atari und Browser).
+- `clients/atari/`: der Atari-XL-Client, gebaut mit dem Atari-Kit. Siehe [clients/atari/README.md](clients/atari/README.md).
+- `tools/quest_bot.py`: Bots in Python, die wie ein Retro-Client spielen. `--bots 3` drei Gegner, `--check --ticks 20` prüft das Protokoll, `--test-disconnect` den Umgang mit Abbrüchen (Server dafür mit `--silence 3 --hold 5`), `--flaky 45` lässt einen Bot alle 45 s die Verbindung verlieren.
+- `tools/tiles2atari.py`: macht aus `tiles.txt` den Atari-Zeichensatz.
 
 ## Dokumente
 
 - [docs/konzept-check-2026-11-26.md](docs/konzept-check-2026-11-26.md): Konzept-Check gegen die GitHub-Basis (Quelle: Claude-Doc https://claude.ai/artifact/11uxuv8fNUb7JCU2iPndGG)
 - [docs/protocol.md](docs/protocol.md): Quest Protocol 1, Entwurf mit den Grundsatzentscheidungen vom 2026-11-28
+- [docs/rules.md](docs/rules.md): die Regeln v1
 - [Konzeptpapier, Fassung 4 (26.11.2026)](docs/konzept-fassung-4-2026-11-26.pdf): Story, Regeln, Theme-Packs, Datenschutz, Messeaufbau. Wo es dem Protokoll widerspricht, gilt [`docs/protocol.md`](docs/protocol.md).
 
 ## Toolchains für die Clients

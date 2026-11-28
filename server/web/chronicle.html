@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest of the Four - Chronik</title>
+<style>
+  :root { --bg: #07070d; --text: #f3e9d2; --dim: #8a8f9c; --gold: #f5c542; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 ui-monospace, Menlo, Consolas, monospace;
+         height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  main { flex: 1; display: flex; gap: 16px; padding: 16px; min-height: 0; flex-wrap: wrap; }
+  .stage { flex: 3; min-width: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  canvas { width: 100%; max-width: 1280px; aspect-ratio: 16 / 9; height: auto; image-rendering: pixelated;
+           border: 4px solid #2a2a3a; border-radius: 6px; background: #000; }
+  #title { margin-top: 14px; font-size: clamp(22px, 4vw, 52px); letter-spacing: .12em; color: var(--gold);
+           text-shadow: 4px 4px 0 #000, 0 0 18px #f5c54288; text-align: center; min-height: 1.3em; }
+  #text { font-size: clamp(14px, 1.8vw, 22px); color: var(--text); text-align: center; min-height: 1.4em; }
+  aside { flex: 1; min-width: 240px; max-width: 420px; background: #11111b; border: 2px solid #2a2a3a;
+          border-radius: 6px; padding: 12px 14px; overflow: hidden; }
+  h2 { margin: 0 0 10px; font-size: 14px; color: var(--dim); letter-spacing: .2em; }
+  #log div { padding: 4px 0; border-bottom: 1px solid #222232; font-size: 13px; }
+  #log .t { color: var(--dim); }
+  #log .ev { font-weight: bold; }
+  #sound { position: fixed; inset: 0; background: #000c; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           font-size: 22px; cursor: pointer; text-align: center; }
+  #sound small { display: block; color: var(--dim); font-size: 14px; margin-top: 8px; }
+</style></head><body>
+<main>
+  <div class="stage">
+    <canvas id="c" width="320" height="180"></canvas>
+    <div id="title">QUEST OF THE FOUR</div>
+    <div id="text">die Chronik</div>
+  </div>
+  <aside><h2>EREIGNISSE</h2><div id="log"></div></aside>
+</main>
+<div id="sound">Klicken für Ton<small>Die Retro-Rechner bleiben stumm, der Ton kommt nur von hier.</small></div>
+<script src="/common.js"></script>
+<script>
+"use strict";
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const W = 320, H = 180, GROUND = 132;
+let lastEvent = 0, queue = [], current = null, started = 0, audio = null;
+
+// ---- sound: small chiptunes with the Web Audio API --------------------------------------
+
+const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);       // MIDI note -> Hz
+function play(seq, wave = "square", vol = 0.08) {
+  if (!audio) return;
+  let t = audio.currentTime + 0.02;
+  for (const [note, len] of seq) {
+    if (note !== null) {
+      const o = audio.createOscillator(), v = audio.createGain();
+      o.type = wave; o.frequency.value = NOTE(note);
+      v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + len * 0.95);
+      o.connect(v).connect(audio.destination); o.start(t); o.stop(t + len);
+    }
+    t += len;
+  }
+}
+function noise(len = 0.25, vol = 0.12) {
+  if (!audio) return;
+  const b = audio.createBuffer(1, audio.sampleRate * len, audio.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const s = audio.createBufferSource(), v = audio.createGain();
+  v.gain.value = vol; s.buffer = b; s.connect(v).connect(audio.destination); s.start();
+}
+const SOUNDS = {
+  VICTORY:        () => { play([[60,.12],[64,.12],[67,.12],[72,.3],[67,.12],[72,.6]]); play([[48,.36],[55,.36],[48,.66]], "triangle", .1); },
+  CORE_TAKEN:     () => play([[64,.08],[67,.08],[71,.08],[76,.25]]),
+  CORE_DROPPED:   () => play([[76,.1],[71,.1],[67,.1],[60,.3]], "triangle", .1),
+  PVP_DUEL:       () => { noise(.15); setTimeout(() => noise(.2), 180); play([[45,.1],[null,.08],[45,.2]], "sawtooth", .05); },
+  HERO_FALLEN:    () => play([[57,.2],[53,.2],[50,.5]], "triangle", .1),
+  GUARDIAN_SLAIN: () => { noise(.12); play([[null,.12],[67,.08],[72,.15]]); },
+  SHRINE:         () => play([[72,.15],[76,.15],[79,.15],[84,.4]], "sine", .1),
+  PORTAL_WARP:    () => play([[60,.05],[64,.05],[67,.05],[72,.05],[76,.05],[79,.05],[84,.15]], "sine", .07),
+  FULL_MOON:      () => play([[69,.3],[76,.3],[81,.6]], "sine", .09),
+  ECLIPSE:        () => play([[45,.4],[44,.4],[43,.8]], "triangle", .12),
+  ROUND_START:    () => play([[60,.1],[60,.1],[67,.3]]),
+  PLAYER_JOINED:  () => play([[67,.08],[72,.15]]),
+};
+
+// ---- scenes: built from the same tiles as the clients ------------------------------------
+
+function sky(top, bottom) {
+  const gr = g.createLinearGradient(0, 0, 0, GROUND);
+  gr.addColorStop(0, top); gr.addColorStop(1, bottom);
+  g.fillStyle = gr; g.fillRect(0, 0, W, GROUND);
+}
+function ground(tile) {
+  for (let x = 0; x < W; x += 32) for (let y = GROUND; y < H; y += 16) Q.draw(g, Q.sprite(tile), x, y, 32, 16);
+}
+function big(name, slot, x, y, scale = 4) {       // a 16x8 (or 8x8) sprite, enlarged
+  const s = Q.sprite(name, slot, true);
+  // 16x8 tiles are one map cell (two characters): their pixels are twice as tall
+  if (s) Q.draw(g, s, x, y, s.width * scale, s.height * scale * (s.width === 16 ? 2 : 1));
+}
+function moon(x, y, r, colour, lit) {
+  g.fillStyle = colour; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  if (lit < 1) { g.fillStyle = "#0b0b1e"; g.beginPath(); g.arc(x + 2 * r * lit, y, r, 0, 7); g.fill(); }
+}
+function sparks(t, x, y, colour, n = 14) {
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 + t * 2, d = 10 + (t * 60 + i * 7) % 40;
+    g.fillStyle = colour; g.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * .6), 2, 2);
+  }
+}
+function stars(t) {
+  for (let i = 0; i < 40; i++) {
+    const x = (i * 73) % W, y = (i * 37) % (GROUND - 20);
+    g.fillStyle = (i + Math.floor(t * 3)) % 7 ? "#ffffff66" : "#ffffff";
+    g.fillRect(x, y, 1, 1);
+  }
+}
+
+const SCENES = {
+  VICTORY(e, t) {
+    sky("#1b1035", "#5a2a5a"); stars(t); ground("grass");
+    for (let x = 0; x < W; x += 32) Q.draw(g, Q.sprite("wall"), x, GROUND - 16, 32, 16);
+    big("hero_core", e.house, 128, GROUND - 16 - 64 - Math.abs(Math.sin(t * 5)) * 6, 8);
+    for (let i = 0; i < 3; i++) sparks(t + i, 60 + i * 100, 40 + i * 10, ["#f5c542", Q.colour(e.house || 1), "#fff"][i], 18);
+  },
+  CORE_TAKEN(e, t) {
+    sky("#10202a", "#2f4f4a"); ground("swamp");
+    big("hero_core", e.house, 136, GROUND - 48 - Math.abs(Math.sin(t * 4)) * 4, 6);
+    sparks(t, 160, GROUND - 70, "#ffcf6a");
+  },
+  CORE_DROPPED(e, t) {
+    sky("#15151f", "#3d5a2a"); ground("grass");
+    const y = Math.min(GROUND - 32, 20 + t * 120);
+    big("core", 0, 128, y, 4);
+  },
+  PVP_DUEL(e, t) {
+    sky("#2a0d0d", "#5a2a1a"); ground("grass");
+    const off = Math.abs(Math.sin(t * 6)) * 10;
+    big("hero", e.house, 96 + off, GROUND - 48, 6);
+    big("hero", e.other, 176 - off, GROUND - 48, 6);
+    sparks(t, 160, GROUND - 40, "#fff2a0", 10);
+  },
+  HERO_FALLEN(e, t) {
+    sky("#0d0d15", "#2a1a2a"); ground("grass");
+    big(e.other || "orc", 0, 150, GROUND - 64, 4);
+    g.save(); g.translate(100, GROUND - 8); g.rotate(-Math.PI / 2 * Math.min(1, t));
+    big("hero", e.house, -24, -48, 6); g.restore();
+  },
+  GUARDIAN_SLAIN(e, t) {
+    sky("#0d1a0d", "#2a4a2a"); ground("forest");
+    big("hero", e.house, 80, GROUND - 48, 6);
+    g.globalAlpha = Math.max(0, 1 - t / 2.5);
+    big(e.other || "orc", 0, 150, GROUND - 64 + t * 8, 4);
+    g.globalAlpha = 1;
+    sparks(t, 190, GROUND - 40, "#c8ff8a", 10);
+  },
+  SHRINE(e, t) {
+    sky("#1a1a30", "#4a4a70"); ground("grass");
+    big("shrine", 0, 160, GROUND - 32, 4);
+    big("hero", e.house, 96, GROUND - 48, 6);
+    sparks(t, 120, GROUND - 60, "#ffffff", 16);
+  },
+  PORTAL_WARP(e, t) {
+    sky("#0b0b1e", "#20204a"); stars(t); ground("grass");
+    big("moongate", 0, 128, GROUND - 32, 4);
+    g.globalAlpha = Math.max(0, 1 - t / 1.5);
+    big("hero", e.house, 148, GROUND - 48 - t * 20, 6);
+    g.globalAlpha = 1;
+  },
+  FULL_MOON(e, t) {
+    sky("#0b0b1e", "#1c1c40"); stars(t); ground("swamp");
+    moon(110, 50, 22, "#f5c542", 1); moon(210, 44, 18, "#cfd6ff", 1);
+    big("moongate", 0, 128, GROUND - 32, 4);
+  },
+  ECLIPSE(e, t) {
+    sky("#000000", "#0b0b1e"); stars(t); ground("grass");
+    moon(140, 50, 22, "#f5c542", 0); moon(190, 50, 18, "#cfd6ff", 0);
+    g.fillStyle = `rgba(0,0,0,${Math.min(.6, t / 4)})`; g.fillRect(0, 0, W, H);
+  },
+  ROUND_START(e, t) {
+    sky("#1a2a40", "#3d5a2a"); ground("grass");
+    for (let s = 1; s <= 4; s++) big("hero", s, 40 + s * 48, GROUND - 48, 6);
+    big("core", 0, 128, 20 + Math.sin(t * 3) * 4, 4);
+  },
+  PLAYER_JOINED(e, t) {
+    sky("#1a2a40", "#3d5a2a"); ground("grass");
+    for (let x = 0; x < W; x += 32) Q.draw(g, Q.sprite("wall"), x, GROUND - 16, 32, 16);
+    big("hero", e.house, 136, GROUND - 16 - 48 + Math.max(0, 1 - t) * 40, 6);
+  },
+};
+
+function idle(t) {                                // between events: the world sleeps
+  sky("#0b0b1e", "#20304a"); stars(t); ground("grass");
+  big("mountain", 0, 10, GROUND - 32, 4); big("forest", 0, 250, GROUND - 32, 4);
+  big("core", 0, 128, 40 + Math.sin(t * 2) * 5, 4);
+}
+
+// ---- the loop ----------------------------------------------------------------------------
+
+const IMPORTANT = ["VICTORY", "CORE_TAKEN", "CORE_DROPPED", "PVP_DUEL", "FULL_MOON", "ECLIPSE", "ROUND_START"];
+
+function frame(now) {
+  const t = (now - started) / 1000;
+  if (current && t > (current.type === "VICTORY" ? 6 : 3.5)) current = null;
+  if (!current && queue.length) {
+    // too many waiting: the big ones first, the small ones only if there is time
+    if (queue.length > 3) queue = queue.filter(e => IMPORTANT.includes(e.type)).slice(-3);
+    current = queue.shift();
+    started = now;
+    document.getElementById("title").textContent = (Q.theme.events[current.type] || current.type);
+    document.getElementById("text").textContent = current.text;
+    (SOUNDS[current.type] || (() => {}))();
+  }
+  if (!Q.tiles) { requestAnimationFrame(frame); return; }
+  g.imageSmoothingEnabled = false;
+  if (current) (SCENES[current.type] || idle)(current, (now - started) / 1000);
+  else {
+    idle(now / 1000);
+    document.getElementById("title").textContent = Q.theme.title;
+    document.getElementById("text").textContent = "";
+  }
+  requestAnimationFrame(frame);
+}
+
+async function poll() {
+  try {
+    if (!Q.theme) {
+      await Q.load();
+      const all = await (await fetch("/api/events")).json();
+      lastEvent = all.length ? all[all.length - 1].id : 0;
+      for (const e of all.slice(-10)) addLog(e);
+    }
+    const list = await (await fetch("/api/events?since=" + lastEvent)).json();
+    for (const e of list) { lastEvent = e.id; queue.push(e); addLog(e); }
+  } catch (e) { /* server away: try again */ }
+  setTimeout(poll, 500);
+}
+
+function addLog(e) {
+  const log = document.getElementById("log");
+  const d = document.createElement("div");
+  const c = e.house ? Q.colour(e.house) : "#8a8f9c";
+  d.innerHTML = `<span class="t">${e.time}</span> <span class="ev" style="color:${c}"></span><br>`;
+  d.querySelector(".ev").textContent = Q.theme.events[e.type] || e.type;
+  d.appendChild(document.createTextNode(e.text));
+  log.prepend(d);
+  while (log.children.length > 30) log.lastChild.remove();
+}
+
+document.getElementById("sound").onclick = () => {
+  audio = new (window.AudioContext || window.webkitAudioContext)();
+  document.getElementById("sound").remove();
+  play([[60, .1], [67, .2]]);
+};
+poll();
+requestAnimationFrame(frame);
+</script></body></html>

@@ -38,7 +38,9 @@
 
 #define T_TICK    0x01
 #define T_FIGURES 0x10
+#define T_STATUS  0x11
 #define T_MSG     0x12
+#define T_TILES   0x13
 #define T_TEXT    0xFF
 
 /* tiles (docs/protocol.md, decision 17) */
@@ -53,46 +55,16 @@
 
 /* figure kinds */
 #define K_PLAYER   1
-#define K_GUARDIAN 2
+#define K_ORC      2
 #define K_AWAY     3
 #define K_CORE     4            /* the aether core (decision 18) */
+#define K_SKELETON 5
+#define K_DRAGON   6
 
-/* our own characters: internal codes 0x40-0x4D (ATASCII's control graphics, never printed;
-   the divider in row 21 uses 0x52, which stays as it is) */
-#define G_GRASS   0x40
-#define G_WALL    0x41
-#define G_SWAMP   0x42
-#define G_PLAYER  0x43
-#define G_GUARD_L 0x44
-#define G_GUARD_R 0x45
-#define G_FOREST  0x46
-#define G_MOUNT   0x47
-#define G_GATE_L  0x48
-#define G_GATE_R  0x49
-#define G_SHRINE  0x4A
-#define G_HOME    0x4B
-#define G_CORE_L  0x4C
-#define G_CORE_R  0x4D
+/* our own characters, generated from themes/aetheria/tiles.txt (internal codes 0x40-0x5F) */
+#include "tiles.h"
 #define G_UNKNOWN 0x1F          /* '?' */
 #define INV       0x80
-
-#define NGLYPHS   14
-static const unsigned char glyphs[NGLYPHS][8] = {
-    { 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00 },     /* grass: one dot */
-    { 0xFF, 0x11, 0x11, 0x11, 0xFF, 0x88, 0x88, 0x88 },     /* citadel wall: bricks */
-    { 0x00, 0x32, 0x4C, 0x00, 0x00, 0x32, 0x4C, 0x00 },     /* swamp: waves */
-    { 0x18, 0x18, 0x7E, 0x18, 0x18, 0x24, 0x42, 0x00 },     /* player */
-    { 0x03, 0x0F, 0x19, 0x3F, 0x3F, 0x3F, 0x2A, 0x00 },     /* guardian, left half */
-    { 0xC0, 0xF0, 0x98, 0xFC, 0xFC, 0xFC, 0xA8, 0x00 },     /* guardian, right half */
-    { 0x10, 0x38, 0x7C, 0x38, 0x7C, 0xFE, 0x10, 0x10 },     /* forest: a fir */
-    { 0x00, 0x08, 0x1C, 0x36, 0x6B, 0xDD, 0xFF, 0x00 },     /* mountain */
-    { 0x07, 0x18, 0x20, 0x40, 0x40, 0x20, 0x18, 0x07 },     /* moon gate, left half */
-    { 0xE0, 0x18, 0x04, 0x02, 0x02, 0x04, 0x18, 0xE0 },     /* moon gate, right half */
-    { 0x18, 0x18, 0x7E, 0x7E, 0x18, 0x18, 0x18, 0x00 },     /* shrine: a cross */
-    { 0x00, 0x44, 0x00, 0x11, 0x00, 0x44, 0x00, 0x11 },     /* home floor: fine dots */
-    { 0x01, 0x03, 0x07, 0x0F, 0x0F, 0x07, 0x03, 0x01 },     /* core, left half */
-    { 0x80, 0xC0, 0xE0, 0xF0, 0xF0, 0xE0, 0xC0, 0x80 },     /* core, right half */
-};
 
 static char host[40] = SERVER_HOST;
 static char port[6] = SERVER_PORT;
@@ -228,18 +200,23 @@ static void setup_font(void)
 
     memcpy(font, (void *)0xE000, 1024);                 /* the ROM font */
     for (i = 0; i < NGLYPHS; ++i)
-        memcpy(font + (G_GRASS + i) * 8, glyphs[i], 8);
+        memcpy(font + (GLYPH_FIRST + i) * 8, glyphs[i], 8);
     OS.chbas = (unsigned)font >> 8;
 }
 
 static void show_status(void)
 {
-    sprintf(text, "QUEST OF THE FOUR    PLAYER %u", me);
-    clear_row(17);
-    put_str(17, 0, text);
-    clear_row(19);
-    put_str(19, 0, "STICK=MOVE           Q=QUIT");
-    memset(screen + 21 * 40, internal(0x12), 40);       /* divider: ATASCII line */
+    /* rows 17-20: eight status fields from the server (STATUS frame), row 21 the divider */
+    memset(screen + 17 * 40, 0, 7 * 40);
+    memset(screen + 21 * 40, G_DIVIDER, 40);
+}
+
+static void status_field(unsigned char field, const char *s)
+{
+    unsigned char row = 17 + (field >> 1), col = (field & 1) * 20;
+
+    memset(screen + row * 40 + col, 0, 20);
+    put_str(row, col, s);
 }
 
 static void message(const char *s)
@@ -257,21 +234,24 @@ static void tile_glyphs(unsigned char t)
 {
     cell_r = 0;
     switch (t) {
-    case TILE_GRASS:    cell_l = G_GRASS;  break;
-    case TILE_WALL:     cell_l = G_WALL;   break;
-    case TILE_SWAMP:    cell_l = G_SWAMP;  break;
-    case TILE_FOREST:   cell_l = G_FOREST; break;
-    case TILE_MOUNTAIN: cell_l = G_MOUNT;  break;
-    case TILE_MOONGATE: cell_l = G_GATE_L; cell_r = G_GATE_R; break;
-    case TILE_SHRINE:   cell_l = G_SHRINE; break;
+    case TILE_GRASS:    cell_l = G_GRASS_L;    cell_r = G_GRASS_R;    break;
+    case TILE_WALL:     cell_l = G_WALL_L;     cell_r = G_WALL_R;     break;
+    case TILE_SWAMP:    cell_l = G_SWAMP_L;    cell_r = G_SWAMP_R;    break;
+    case TILE_FOREST:   cell_l = G_FOREST_L;   cell_r = G_FOREST_R;   break;
+    case TILE_MOUNTAIN: cell_l = G_MOUNTAIN_L; cell_r = G_MOUNTAIN_R; break;
+    case TILE_MOONGATE: cell_l = G_MOONGATE_L; cell_r = G_MOONGATE_R; break;
+    case TILE_SHRINE:   cell_l = G_SHRINE_L;   cell_r = G_SHRINE_R;   break;
     default:
-        if (t >= TILE_HOME && t < TILE_HOME + 4)       /* own house inverse: mono screen, no colours */
-            cell_l = t - TILE_HOME + 1 == me ? G_HOME | INV : G_HOME;
-        else
-            cell_l = G_UNKNOWN;
+        if (t >= TILE_HOME && t < TILE_HOME + 4) {     /* own house inverse: mono screen, no colours */
+            cell_l = G_HOME_L;
+            cell_r = G_HOME_R;
+            if (t - TILE_HOME + 1 == me) {
+                cell_l |= INV;
+                cell_r |= INV;
+            }
+        } else
+            cell_l = cell_r = G_UNKNOWN;
     }
-    if (!cell_r)
-        cell_r = cell_l;
 }
 
 static void draw(void)
@@ -279,13 +259,19 @@ static void draw(void)
     static unsigned char row[40];
     unsigned char ox, oy, vx, vy, y, i, g, pass;
     unsigned char *p, *m;
-    unsigned char px = 0, py = 0;
+    static unsigned char px, py;                        /* kept while the hero is fallen */
+    unsigned char core_x = 255, core_y = 255;
 
-    for (i = 0; i < nfig; ++i)
+    for (i = 0; i < nfig; ++i) {
         if (fig_id[i] == me) {
             px = fig_x[i];
             py = fig_y[i];
         }
+        if (fig_kind[i] == K_CORE) {
+            core_x = fig_x[i];
+            core_y = fig_y[i];
+        }
+    }
     /* viewport origin: the player at (VIEW_PX, VIEW_PY), clamped at the map edges */
     ox = px > VIEW_PX ? px - VIEW_PX : 0;
     oy = py > VIEW_PY ? py - VIEW_PY : 0;
@@ -315,7 +301,7 @@ static void draw(void)
                 p = row + (fig_x[i] - ox) * 2;
                 if (fig_kind[i] == K_PLAYER) {          /* player: figure + number, own one inverse */
                     g = fig_id[i] == me ? INV : 0;
-                    p[0] = G_PLAYER | g;
+                    p[0] = (fig_x[i] == core_x && fig_y[i] == core_y ? G_HERO_CORE : G_HERO) | g;
                     p[1] = internal('0' + fig_id[i]) | g;
                 } else if (fig_kind[i] == K_AWAY) {     /* player away (decision 15): number + z */
                     p[0] = internal('0' + fig_id[i]);
@@ -323,16 +309,20 @@ static void draw(void)
                 } else if (fig_kind[i] == K_CORE) {
                     p[0] = G_CORE_L;
                     p[1] = G_CORE_R;
+                } else if (fig_kind[i] == K_SKELETON) {
+                    p[0] = G_SKELETON_L;
+                    p[1] = G_SKELETON_R;
+                } else if (fig_kind[i] == K_DRAGON) {
+                    p[0] = G_DRAGON_L;
+                    p[1] = G_DRAGON_R;
                 } else {
-                    p[0] = G_GUARD_L;
-                    p[1] = G_GUARD_R;
+                    p[0] = G_ORC_L;
+                    p[1] = G_ORC_R;
                 }
             }
         }
         memcpy(screen + (VIEW_ROW + vy) * 40, row, 40);
     }
-    sprintf(text, "X %2u  Y %2u  MAP %ux%u          ", px, py, mw, mh);
-    put_str(18, 0, text);                               /* padded: no clear, no flicker */
 }
 
 /* ---- input ---------------------------------------------------------------------------- */
@@ -365,7 +355,7 @@ static unsigned char stick(void)        /* 0 none, 1-4 = U D L R */
 static unsigned char play(void)
 {
     static const char dirs[] = "NUDLR";
-    static unsigned char payload[255];
+    static unsigned char payload[256];
     unsigned char state = 0, ftype = 0, flen = 0, fpos = 0;
     unsigned char dir = 0, now, keydir = 0, k, i, c, last = 0, have_last = 0;
     unsigned int behind = 0;
@@ -428,15 +418,24 @@ static unsigned char play(void)
                     fig_x[nfig] = payload[i + 2];
                     fig_y[nfig] = payload[i + 3];
                 }
+            } else if (ftype == T_STATUS) {
+                if (flen > 19) flen = 19;               /* field + at most 18 characters */
+                payload[flen] = 0;
+                if (flen && payload[0] < 8)
+                    status_field(payload[0], (char *)payload + 1);
+            } else if (ftype == T_TILES) {
+                for (i = 0; i + 2 < flen; i += 3)       /* [x][y][tile]: moon gates move */
+                    if (payload[i] < mw && payload[i + 1] < mh)
+                        map[payload[i + 1] * mw + payload[i]] = payload[i + 2];
             } else if (ftype == T_MSG) {
-                if (flen > 38) flen = 38;
+                if (flen > 40) flen = 40;
                 payload[flen] = 0;
                 message((char *)payload);
             } else if (ftype == T_TICK) {
                 if (have_last && payload[0] != (unsigned char)(last + 1)) {
                     ++behind;
                     sprintf(text, "BEHIND %u", behind);
-                    put_str(20, 0, text);
+                    message(text);
                 }
                 last = payload[0];
                 have_last = 1;

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest of the Four - Karte</title>
+<style>
+  :root {
+    --linen: #e9dcc0; --linen-dark: #d8c7a3; --ink: #3b2a1a; --ink-soft: #6b5233;
+    --thread: #8a5a2b; --panel: #f3e9d2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--ink); font: 15px/1.4 Georgia, "Times New Roman", serif;
+    /* linen: a fine woven pattern */
+    background-color: var(--linen);
+    background-image:
+      repeating-linear-gradient(0deg, rgba(90,60,20,.06) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgba(90,60,20,.06) 0 1px, transparent 1px 3px);
+  }
+  header { text-align: center; padding: 14px 16px 4px; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: .18em; font-variant: small-caps; color: var(--thread);
+       text-shadow: 1px 1px 0 #fff8, -1px -1px 0 #0002; }
+  .sub { color: var(--ink-soft); font-style: italic; }
+  main { display: flex; flex-wrap: wrap; gap: 18px; padding: 12px 16px 20px; justify-content: center; }
+  .cloth {
+    position: relative; padding: 14px; background: var(--linen-dark);
+    border: 3px dashed var(--thread); border-radius: 10px;   /* stitched hem */
+    box-shadow: 0 6px 18px #0003, inset 0 0 40px #5a3a1a33;
+    max-width: min(100%, 760px);
+  }
+  .cloth canvas { display: block; width: 100%; height: auto; image-rendering: pixelated;
+                  filter: sepia(.35) saturate(.85) contrast(.95); border-radius: 4px; }
+  .cloth::after {                                             /* the weave over the map */
+    content: ""; position: absolute; inset: 14px; pointer-events: none; border-radius: 4px;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255,240,210,.10) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgba(60,40,10,.10) 0 1px, transparent 1px 3px);
+    mix-blend-mode: multiply;
+  }
+  aside { flex: 1; min-width: 280px; max-width: 420px; display: flex; flex-direction: column; gap: 14px; }
+  section { background: var(--panel); border: 2px solid var(--thread); border-radius: 8px; padding: 10px 14px;
+            box-shadow: 0 3px 8px #0002; }
+  h2 { margin: 0 0 8px; font-size: 15px; letter-spacing: .12em; font-variant: small-caps; color: var(--thread); }
+  .bar { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+  .bar .name { width: 96px; font-variant: small-caps; }
+  .bar .track { flex: 1; height: 14px; background: #0001; border-radius: 7px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 7px; transition: width .6s; }
+  .bar .n { width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+  .card { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px dotted var(--ink-soft); }
+  .card:first-of-type { border-top: 0; }
+  .card canvas { width: 40px; height: 40px; image-rendering: pixelated; border-radius: 6px; border: 2px solid; }
+  .card .who { flex: 1; }
+  .card .who b { font-variant: small-caps; letter-spacing: .05em; }
+  .card .hp { height: 6px; background: #0002; border-radius: 3px; margin-top: 3px; }
+  .card .hp div { height: 100%; background: #b33; border-radius: 3px; }
+  .card.empty { color: var(--ink-soft); font-style: italic; }
+  .card.away { opacity: .5; }
+  .tag { font-size: 12px; padding: 0 5px; border-radius: 4px; background: #0001; margin-left: 4px; }
+  .moons { display: flex; gap: 18px; }
+  .moon { display: flex; align-items: center; gap: 8px; }
+  .moon canvas { width: 28px; height: 28px; }
+  #log div { font-size: 13px; color: var(--ink-soft); }
+  #banner { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: var(--thread);
+            color: #fff8e8; padding: 8px 22px; border-radius: 8px; font-size: 20px; letter-spacing: .1em;
+            box-shadow: 0 4px 14px #0005; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #banner.on { opacity: 1; }
+  #offline { color: #a33; }
+</style></head><body>
+<header><h1 id="title">Quest of the Four</h1><div class="sub" id="sub">die Stoffkarte</div></header>
+<main>
+  <div class="cloth"><canvas id="map" width="1024" height="1024"></canvas></div>
+  <aside>
+    <section><h2>Kriegs-Barometer</h2><div id="baro"></div></section>
+    <section><h2>Die Champions</h2><div id="cards"></div></section>
+    <section><h2>Die Monde</h2><div class="moons" id="moons"></div></section>
+    <section><h2>Chronik</h2><div id="log"></div></section>
+  </aside>
+</main>
+<div id="banner"></div>
+<script src="/common.js"></script>
+<script>
+"use strict";
+const cv = document.getElementById("map"), g = cv.getContext("2d");
+const S = 16;                                     // pixels per cell on the canvas
+let map = null, W = 0, H = 0, lastEvent = 0, offline = false, bannerTimer = 0;
+const GUARD = { orc: "orc", skeleton: "skeleton", dragon: "dragon" };
+
+async function loadMap() {
+  const m = await (await fetch("/api/map")).json();
+  W = m.w; H = m.h; map = m.cells;
+  cv.width = W * S; cv.height = H * S;
+}
+
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+
+function drawMap(st) {
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++)
+      Q.draw(g, Q.tileSprite(map[y * W + x]) || Q.sprite("grass"), x * S, y * S, S, S);
+  // viewport frames: what each client sees (20x17)
+  for (const p of st.players) {
+    if (p.dead) continue;
+    g.globalAlpha = p.away === null ? 0.9 : 0.3;
+    g.strokeStyle = Q.colour(p.slot); g.lineWidth = 3; g.setLineDash([8, 5]);
+    g.strokeRect(p.view[0] * S + 2, p.view[1] * S + 2, 20 * S - 4, 17 * S - 4);
+    g.setLineDash([]); g.globalAlpha = 1;
+  }
+  // the core, glowing when it lies free
+  const k = st.core;
+  if (!k.carrier) {
+    g.fillStyle = "rgba(255,180,60,.45)";
+    g.beginPath(); g.arc(k.x * S + S / 2, k.y * S + S / 2, S * 1.1, 0, 7); g.fill();
+    Q.draw(g, Q.sprite("core"), k.x * S, k.y * S, S, S);
+  }
+  for (const f of st.guardians)
+    Q.draw(g, Q.sprite(GUARD[f.kind]), f.x * S, f.y * S, S, S);
+  for (const p of st.players) {
+    if (p.dead) continue;
+    g.globalAlpha = p.away === null ? 1 : 0.4;
+    g.fillStyle = "rgba(255,248,232,.85)";
+    g.beginPath(); g.arc(p.x * S + S / 2, p.y * S + S / 2, S * 0.75, 0, 7); g.fill();
+    if (k.carrier === p.slot) {
+      g.strokeStyle = "#ff9a1a"; g.lineWidth = 3;
+      g.beginPath(); g.arc(p.x * S + S / 2, p.y * S + S / 2, S * 1.1, 0, 7); g.stroke();
+    }
+    Q.draw(g, Q.sprite(k.carrier === p.slot ? "hero_core" : "hero", p.slot), p.x * S, p.y * S, S, S);
+    g.globalAlpha = 1;
+  }
+  if (st.eclipse) {                               // the eclipse darkens the cloth
+    g.fillStyle = "rgba(10,10,30,.45)"; g.fillRect(0, 0, cv.width, cv.height);
+  }
+}
+
+function drawPanels(st) {
+  const wins = st.scores.wins, max = Math.max(1, ...wins);
+  document.getElementById("baro").innerHTML = st.houses.map((h, i) =>
+    `<div class="bar"><span class="name">${esc(h)}</span><span class="track"><div class="fill"
+      style="width:${100 * wins[i] / max}%;background:${Q.colour(i + 1)}"></div></span>
+      <span class="n">${wins[i]}</span></div>`).join("");
+
+  const cards = document.getElementById("cards");
+  cards.innerHTML = "";
+  for (let s = 1; s <= 4; s++) {
+    const p = st.players.find(q => q.slot === s);
+    const div = document.createElement("div");
+    if (!p) {
+      div.className = "card empty";
+      div.textContent = "Haus " + Q.house(s) + ": freier Platz";
+      cards.appendChild(div);
+      continue;
+    }
+    div.className = "card" + (p.away !== null ? " away" : "");
+    const pic = document.createElement("canvas");    // portrait: the hero, until there are photos
+    pic.width = 40; pic.height = 40; pic.style.borderColor = Q.colour(s);
+    const pg = pic.getContext("2d");
+    pg.fillStyle = "#fff8e8"; pg.fillRect(0, 0, 40, 40);
+    Q.draw(pg, Q.sprite(st.core.carrier === s ? "hero_core" : "hero", s), 4, 4, 32, 32);
+    const tags = [p.dead ? "gefallen" : "", p.rune ? p.rune : "", st.core.carrier === s ? "trägt den Kern" : "",
+                  p.away !== null ? "weg " + p.away + " s" : ""].filter(Boolean)
+                 .map(t => `<span class="tag">${esc(t)}</span>`).join("");
+    div.appendChild(pic);
+    const who = document.createElement("div");
+    who.className = "who";
+    who.innerHTML = `<b>${esc(Q.house(s))}</b> · ${esc(p.name)} <small>(${esc(p.platform)})</small> ${tags}
+      <div class="hp"><div style="width:${p.dead ? 0 : 100 * p.hp / p.hpmax}%"></div></div>`;
+    div.appendChild(who);
+    cards.appendChild(div);
+  }
+
+  document.getElementById("moons").innerHTML = "";
+  for (const [name, phase] of [["Solis", st.solis], ["Lunaris", st.lunaris]]) {
+    const m = document.createElement("div"); m.className = "moon";
+    const c = document.createElement("canvas"); c.width = 28; c.height = 28;
+    const mg = c.getContext("2d");
+    mg.fillStyle = name === "Solis" ? "#f5c542" : "#cfd6ff";
+    mg.beginPath(); mg.arc(14, 14, 12, 0, 7); mg.fill();
+    const lit = { NEU: 0, HALB: 0.5, VOLL: 1 }[phase] ?? 0.5;
+    if (lit < 1) {                                // the dark part
+      mg.fillStyle = "#3b2a1a";
+      mg.beginPath(); mg.arc(14 + 24 * lit, 14, 12, 0, 7); mg.fill();
+    }
+    m.appendChild(c);
+    m.insertAdjacentHTML("beforeend", `<span>${name}: <b>${esc(phase)}</b></span>`);
+    document.getElementById("moons").appendChild(m);
+  }
+  if (st.eclipse) document.getElementById("moons").insertAdjacentHTML("beforeend", "<b>Finsternis!</b>");
+
+  document.getElementById("sub").textContent =
+    `Runde ${st.round}` + (st.round_end ? " · die Runde endet" : "") + ` · ${W}×${H} Felder`;
+}
+
+async function events() {
+  const list = await (await fetch("/api/events?since=" + lastEvent)).json();
+  const log = document.getElementById("log");
+  for (const e of list) {
+    lastEvent = e.id;
+    log.insertAdjacentHTML("afterbegin", `<div>${esc(e.time)} · ${esc(e.text)}</div>`);
+    if (["VICTORY", "CORE_TAKEN", "FULL_MOON", "ECLIPSE", "ROUND_START"].includes(e.type)) banner(e.text);
+  }
+  while (log.children.length > 8) log.lastChild.remove();
+}
+
+function banner(text) {
+  const b = document.getElementById("banner");
+  b.textContent = text; b.classList.add("on");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.classList.remove("on"), 3500);
+}
+
+async function loop() {
+  try {
+    if (!Q.theme) {
+      await Q.load();
+      document.getElementById("title").textContent = Q.theme.title;
+      const first = await (await fetch("/api/events")).json();
+      lastEvent = first.length ? first[first.length - 1].id - 6 : 0;   // show the last few
+    }
+    if (!map || offline) { await loadMap(); offline = false; }
+    else {
+      const m = await (await fetch("/api/map")).json();           // moon gates move
+      map = m.cells;
+    }
+    const st = await (await fetch("/api/state")).json();
+    drawMap(st); drawPanels(st); await events();
+  } catch (e) {
+    offline = true;
+    document.getElementById("sub").innerHTML = '<span id="offline">Server nicht erreichbar</span>';
+  }
+  setTimeout(loop, 250);
+}
+loop();
+</script></body></html>

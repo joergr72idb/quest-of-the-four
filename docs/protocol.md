@@ -108,7 +108,11 @@ Jeder Frame hat einen Kopf aus zwei Byte, danach folgen die Nutzdaten:
 | 0x00 | ungültig | – | wird nie gesendet; ein Client, der 0x00 als Typ liest, ist aus dem Tritt |
 | 0x01 | `TICK` | 1 | Tick-Zähler 0–255 (läuft über). Kommt nach allen Frames eines Ticks; erst dann zeichnet der Client neu. Springt der Zähler um mehr als 1, ist der Client zurückgefallen |
 | 0x02–0x0F | reserviert | | für weitere Steuer-Frames |
-| 0x10–0x7F | Spiel-Frames | | Figuren, Statusleiste, Meldung, geänderte Kartenzelle, Pakt-Anfrage, Funkspruch. Werden zusammen mit den Regeln festgelegt |
+| 0x10 | `FIGURES` | 4·n | Die Figuren im Ausschnitt des Spielers (Entscheidung 13), je `[id][art][x][y]`. Jeden Tick die vollständige Liste; eine fehlende Figur ist nicht sichtbar |
+| 0x11 | `STATUS` | 1–19 | `[feld 0–7][text]`: ein Feld der Statusleiste, ASCII, höchstens 18 Zeichen. Nur bei Änderung. Feld n steht auf 40×24-Schirmen in Zeile 17 + n/2, Spalte 0 oder 20 ([Regeln](rules.md#statusleiste)) |
+| 0x12 | `MSG` | 1–40 | Eine Meldung, ASCII, höchstens 40 Zeichen, für die Meldungszeilen |
+| 0x13 | `TILES` | 3·n | Geänderte Kartenzellen, je `[x][y][tile]` (wandernde Mondtore). An alle Spieler, unabhängig vom Ausschnitt, damit jeder Client eine aktuelle Karte hat |
+| 0x14–0x7F | Spiel-Frames | | Pakt-Anfrage, Funkspruch, ... Kommen mit den nächsten Regeln |
 | 0x80–0xFE | reserviert | | für spätere Protokollversionen |
 | 0xFF | `TEXT` | 0 | Ab dem nächsten Byte kommen wieder Textzeilen (z. B. `END`) |
 
@@ -129,10 +133,11 @@ Der Prototyp (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) 
 | `MOVE <U\|D\|L\|R\|N>` | Client → Server | nur bei Änderung; der Server bewegt die Figur einen Schritt pro Tick, solange nicht `N` |
 | `BYE` | Client → Server | Verbindung beenden |
 | `ERR FULL`, `ERR EXPECTED HELLO` | Server → Client | danach schließt der Server die Verbindung |
-| 0x10 `FIGURES` | Server → Client | die Figuren im Ausschnitt des Spielers (Entscheidung 13), je 4 Byte `[id][art][x][y]`; id 1–4 = Spieler, ab 5 Wächter, danach der Kern; art 1 = Spieler, 2 = Wächter, 3 = Spieler abwesend, 4 = Äther-Kern (Entscheidung 18) |
-| 0x12 `MSG` | Server → Client | ASCII-Text, höchstens 38 Byte, für die Meldungszeilen |
+| Figuren-IDs | | 1–4 = Spieler, ab 5 die Wächter, danach der Kern |
 
-Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), Spieler n gehört zu Haus n und startet in dessen Zitadelle (Haus 1 Norden, 2 Süden, 3 Westen, 4 Osten), keine Regeln (kein Kampf, keine HP, der Kern liegt nur in der Mitte), Wächter laufen zufällig. Mauer und Gebirge sperren, Sumpf kostet 2 Ticks.
+Figuren-Arten in `FIGURES`: 1 = Spieler, 2 = Ork, 3 = Spieler abwesend, 4 = Äther-Kern (Entscheidung 18), 5 = Skelett, 6 = Drache. Trägt ein Spieler den Kern, hat der Kern dieselbe Position wie er.
+
+Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), Spieler n gehört zu Haus n und startet in dessen Zitadelle (Haus 1 Norden, 2 Süden, 3 Westen, 4 Osten), die Regeln v1 aus [`rules.md`](rules.md).
 
 ## Byte-Budget bei 9600 Baud
 
@@ -174,8 +179,7 @@ Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich 
 
 ## Noch offen
 
-- Regeldauern (z. B. Respawn nach 5 Ticks): in Ticks oder in Sekunden festlegen? In Ticks ändert sich ihre echte Dauer, wenn der Tick angepasst wird
-- Die Spiel-Frames 0x10–0x7F im Einzelnen (hängen von den Regeln ab)
+- Spiel-Frames für Bündnisse und Funksprüche
 - Eingabe-Befehle: Bewegung, Pakt `P`/`Y`/`N`, `X`, Funksprüche `1`–`4`, auf dem Joystick abgebildet
 - Brücke Seriell zu TCP für QL, PDP-11 und CP/M (läuft das in voller Länge über 9600 Baud?)
 - Ob die WebSocket-Anbindung (Port 8540) dieselben Frames transportiert
