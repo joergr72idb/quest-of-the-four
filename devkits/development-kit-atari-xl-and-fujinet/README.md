@@ -1,0 +1,175 @@
+# Development Kit for Atari XL and FujiNet
+
+A self-contained toolchain for macOS and Linux for writing Atari 8-bit XL/XE programs that use the FujiNet,
+and testing them in an emulator with an emulated FujiNet. Everything is built into `opt/` inside
+this folder; nothing is installed system-wide except a few Homebrew or apt packages.
+
+**Vibe coded:** this kit - the setup scripts, Makefiles, tools, samples and docs - was generated with
+[Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant, from prompts; every commit
+carries a `Co-Authored-By: Claude` line. The tools it builds are other people's work (see below).
+
+| Tool | Version | What it is |
+|---|---|---|
+| [cc65](https://github.com/cc65/cc65) | V2.19 (git) | C compiler (`cl65`) and the **ca65** assembler |
+| [fujinet-lib](https://github.com/FujiNetWIFI/fujinet-lib) | 5.1.0 | C library for the FujiNet (network, SD card, clock, …) |
+| [FastBasic](https://github.com/dmsc/fastbasic) | 4.8.1 | Modern structured BASIC, cross-compiled to `.xex` |
+| [atari800](https://github.com/atari800/atari800) | master 98cc2dc (after 7.2.1) | Emulator with NetSIO (needed to talk to FujiNet-PC); the master commit adds `-record-video`, used by `make shot` |
+| [FujiNet-PC](https://github.com/FujiNetWIFI/fujinet-firmware) | 1.6.1 | The FujiNet firmware as a Mac/Linux program |
+
+```
+cl65 / fastbasic ──► build/*.xex ──► atari800 -netsio ── UDP 9997 ──► FujiNet-PC
+                                                          SD card: opt/fujinet-pc/SD
+                                                          web UI:  http://127.0.0.1:8000
+```
+
+## Setup
+
+```sh
+tools/setup-macos.sh           # macOS: Homebrew packages + builds everything missing into opt/
+tools/setup-linux.sh           # Linux (Debian/Ubuntu): checks the apt packages, then the same
+tools/setup-linux.sh atari800  # rebuild single parts: cc65 fujinet-lib atari800 fastbasic fujinet-pc
+```
+
+Linux needs these packages first (`setup-linux.sh` lists the missing ones and stops):
+`sudo apt install build-essential git autoconf automake cmake pkg-config libsdl2-dev libmbedtls-dev python3-venv libssl-dev unzip curl`
+
+Versions are pinned at the top of both setup scripts (keep them in step). Build logs go to `build/logs/`.
+
+## Windows (WSL2) - not tested yet
+
+The kit should run on Windows inside **WSL2** (a real Linux within Windows) with the Linux setup
+above. Not tested yet - reports are welcome (GitHub issues).
+
+1. In PowerShell as administrator: `wsl --install -d Ubuntu-26.04` (the kit is tested on Ubuntu
+   26.04; older releases lack some packages), restart, create the Linux user.
+2. In the Ubuntu window: clone the kit into the Linux home (`~/`), **not** under `/mnt/c/...` -
+   that is slow and its file permissions break the build. Then follow the Linux steps above.
+3. Emulator windows and sound come through WSLg (Windows 11, or Windows 10 with a current WSL:
+   `wsl --update`). `make shot` needs no window.
+4. Network: emulator, FujiNet-PC and internet work as on Linux. Connections *into* WSL from other
+   machines on the LAN (e.g. a real computer to a server running in WSL) need mirrored networking -
+   `%UserProfile%\.wslconfig`:
+   ```
+   [wsl2]
+   networkingMode=mirrored
+   ```
+   then `wsl --shutdown`, and allow the port in the Windows firewall.
+
+`tools/setup-linux.sh` recognizes WSL and prints these hints (it stops when the kit is under `/mnt/`).
+
+## Use
+
+```sh
+make                           # builds the samples: build/hello-c.xex, hello-asm.xex, hello-fb.xex, demo.xex
+make run                       # FujiNet-PC + atari800 with the C sample
+make run XEX=build/hello-fb.xex
+make run JOY=1                 # with joystick 0 on the cursor keys, fire = Space
+make stop                      # stops this kit's FujiNet-PC
+make shot                      # headless run, no window: last frame -> build/shot.png (needs ffmpeg)
+make shot XEX=my.xex FRAMES=900 KEYS='wait 300; type Hello; key RETURN; joy up+fire 20'
+```
+
+`make shot` is for checking a program without watching it (scripts, AI assistants): atari800 runs
+without a window for `FRAMES` frames (default 600 = 12 s PAL), presses the keys in `KEYS` at their
+frames, records the screen and saves the last frame as `build/shot.png`. What reached FujiNet-PC is
+in `build/logs/fujinet.log` (`grep -a 'Fuji cmd'`). It restarts this kit's FujiNet-PC first (a new
+atari800 never links to one that is already running) and stops it at the end.
+
+`KEYS` (`tools/keyscript.py`): commands separated by `;`, one after another from power-on -
+`wait N` (frames), `type TEXT`, `key NAME [N]` (RETURN SPACE ESC TAB BACKSPACE UP DOWN LEFT RIGHT
+HELP BREAK CAPS, a character, `CTRL-x`, `SHIFT-x`, START SELECT OPTION), `joy DIR [N]` / `joy1 DIR [N]`
+(up, down, left, right, upleft, ..., with `+fire`, or `fire`). It becomes an atari800 input playback
+file (`-playback`), so the timing counts emulated frames, not seconds. `ffmpeg` comes from apt or
+Homebrew (`sudo apt install ffmpeg` / `brew install ffmpeg`).
+
+Samples in `samples/`:
+- `hello.c` – C with fujinet-lib: asks the FujiNet for its version and IP address.
+- `hello.s` – ca65 assembler: prints a line through CIO.
+- `hello.bas` – FastBasic.
+- `demo.c` + `demo.s` – a small demoscene-style screen: rainbow logo, raster bars (display list
+  interrupts), fine scroller (HSCROL), a 4-voice POKEY tune in the vertical blank, and the current
+  temperature in Celle fetched through FujiNet (N:HTTPS + JSON). C does the network part and the
+  texts, assembler everything that moves. `demo.cfg` is cc65's atari.cfg with aligned DATA and BSS
+  (display list and screen memory must not cross 1 KB / 4 KB boundaries). `make run XEX=build/demo.xex`;
+  `make shot` records the sound too (`build/shot.avi` has an audio track).
+
+  ![The demo in atari800: rainbow logo with the temperature, raster bars, info panel, scroller](docs/demo.png)
+
+  The demo was generated by an AI assistant (Claude Code) from this one prompt - no code was written by
+  hand; the assistant built and checked it in the kit's headless loop (`make shot`: screenshots, frames
+  from the video, the music's audio track) and fixed what it found there (the aligned linker config):
+
+  > Can we make a proof of concept? Could you please build a small demo on the Atari XL that plays a
+  > little tune and has a scrolltext? It shows the actual temperature in Celle and mentions the
+  > toolchain and my repos on GitHub. It should have a layout like demos from the demoscene. Please use
+  > the new loop function for developing. You can build it as a sample in the toolchain for Atari.
+
+`opt/fastbasic/fastbasic.atr` is the FastBasic IDE for the Atari itself (boot it as a disk).
+
+## The same demo on four machines
+
+The kits for the Atari XL, the C64, the CPC and the Apple II each have this demo as a sample: the same
+tune and the temperature in Celle, fetched live over the network - each made with its own machine's means.
+
+| [Atari XL + FujiNet](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet) | [C64 + FujiNet](https://github.com/joergr72idb/development-kit-c64-and-fujinet) |
+|:---:|:---:|
+| ![The demo on the Atari XL](docs/demos/atari.png) | ![The demo on the C64](docs/demos/c64.png) |
+| display list interrupts, fine scrolling with HSCROL, POKEY | letters as holes in characters with a rainbow behind them, $D016, SID |
+| **[CPC + M4](https://github.com/joergr72idb/development-kit-cpc-and-m4)** | **[Apple II + FujiNet](https://github.com/joergr72idb/development-kit-apple2-and-fujinet)** |
+| ![The demo on the CPC](docs/demos/cpc.png) | ![The demo on the Apple II](docs/demos/apple2.png) |
+| Gate Array colours on every scan line, counted to the microsecond, AY | lo-res drawn again every frame into the hidden page, Mockingboard |
+
+## Notes
+
+- Compile with `-t atari`, not `-t atarixl`: fujinet-lib calls the OS SIO vector, which the
+  atarixl runtime switches out (the call hangs).
+- Start FujiNet-PC before the emulator (`make run` does that). Each emulated power-on reboots
+  FujiNet-PC; `tools/run-fujinet` restarts it automatically.
+- **Ports:** web UI `127.0.0.1:8000`, NetSIO UDP 9997 (`WEB_PORT` / `NETSIO_PORT` in the Makefile).
+  The C64 kit uses 8001 and TCP 1541, so both kits run side by side. Another FujiNet-PC + atari800
+  on the same ports (e.g. the [Berlin Blues BBS](https://github.com/joergr72idb/atari-fujinet-berlin-blues-bbs)'s own instance: 8000 + 9997)
+  would mix with this one: its FujiNet-PC joins our atari800 or ours joins its Atari. `make run`
+  therefore checks the ports first (`tools/check-ports`) and stops with the reason; then use other
+  ports: `make run NETSIO_PORT=9996 WEB_PORT=8002`. Tested next to the running BBS (2026-11-15):
+  the plain `make run` refused, the one with the other ports ran side by side with it, and the BBS
+  went on undisturbed.
+- The web UI has no login; it listens on 127.0.0.1 only, so it isn't reachable from the network.
+- **ROMs:** `atari800.cfg` uses the original Atari ROMs from `rom/` (not in git, copyrighted):
+  `REV02.ROM` = 800XL OS rev. 2 (default), plus 400/800 rev. A PAL/B NTSC, 1200XL rev. 10,
+  600XL rev. 1, 800XE rev. 3, XEGS rev. 4 and BASIC A/B/C (CRC-32 list: `rom/OSROMS.TXT`).
+  Without `rom/REV02.ROM`, `make run` and `make shot` start atari800 with its built-in AltirraOS
+  (`-xl-rev altirra`) - atari800 doesn't fall back by itself, the screen just stays black. atari800 is built with
+  `--disable-download`, so it never fetches ROMs from the internet on its own.
+
+## Using the kit from other projects
+
+```make
+DEV      ?= ../development-kit-atari-xl-and-fujinet
+CL65     := $(DEV)/opt/cc65/bin/cl65
+FNLIB    := $(DEV)/opt/fujinet-lib
+ATARI800 := $(DEV)/opt/atari800/bin/atari800
+export CC65_HOME := $(DEV)/opt/cc65/share/cc65
+```
+
+The folder layout under `opt/` matches the `atari-dev` folder the [Berlin Blues BBS](https://github.com/joergr72idb/atari-fujinet-berlin-blues-bbs) expects
+(`make DEV=../development-kit-atari-xl-and-fujinet`).
+
+## Built on the work of others
+
+This kit is only glue: setup scripts that download and build other people's software at fixed
+versions, plus Makefiles and settings that wire it together. Everything that does the real work
+comes from these projects - used unmodified. **A warm thank you to all their maintainers and
+contributors!**
+
+- [cc65](https://github.com/cc65/cc65) - the C compiler and ca65 assembler
+- [fujinet-lib](https://github.com/FujiNetWIFI/fujinet-lib) - the C library for the FujiNet
+- [FastBasic](https://github.com/dmsc/fastbasic) by Daniel Serpell - the modern BASIC, cross-compiler and Atari IDE
+- [atari800](https://github.com/atari800/atari800) - the emulator, with NetSIO for FujiNet-PC; it brings
+  [AltirraOS](https://www.virtualdub.org/altirra.html) by Avery Lee, the free OS used when no original ROMs are present
+- [FujiNet firmware](https://github.com/FujiNetWIFI/fujinet-firmware) - built here as FujiNet-PC, the FujiNet as a Mac/Linux program
+- the [FujiNet project](https://fujinet.online) as a whole - the hardware this kit is about
+
+**Underneath:** [Homebrew](https://github.com/Homebrew/brew) or Debian/Ubuntu packages, [SDL](https://github.com/libsdl-org/SDL),
+[Mbed TLS](https://github.com/Mbed-TLS/mbedtls), [CMake](https://github.com/Kitware/CMake),
+[pkgconf](https://github.com/pkgconf/pkgconf), [GNU Autoconf](https://www.gnu.org/software/autoconf/) and
+[Automake](https://www.gnu.org/software/automake/).
