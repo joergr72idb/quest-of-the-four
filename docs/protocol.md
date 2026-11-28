@@ -30,6 +30,7 @@ The name is deliberately not "Protocol 2". In `retro-game-battle`, "Protocol 2" 
 | 18 | Aether core: tile or figure? | **Figure**, `FIGURES` kind 4 | The core is carried and drops to the ground at 0 HP. As a figure it moves with its carrier without changing map cells. Like every figure it is visible only in your own viewport (decision 13); the compass in the status bar shows its direction. When carried, it has the same position as the carrier. |
 | 19 | How do you recognise your own citadel? | **A "home floor" tile per house** (0x08 + house − 1) | The clients draw the floor in the house colour (Atari red, C64 blue, Apple green, CPC/QL yellow), terminals with `:`. The core is delivered as soon as its carrier stands on the home floor of their house. The gate is a gap in the wall, not a tile of its own. |
 | 20 | Input for pacts and radio messages | **`KEY <c>` for the keys `P Y N X 1-4`, `FIRE [<dir>\|HOLD]` for the joystick button; the server decides what they mean** | The concept paper wants single keys (`P` + house, `Y`/`N`, `X`, `1`–`4`) and "0 bytes of extra code in the client". A client can't know what `1` means (a house after `P`, otherwise a radio message), so it sends the key and the server, which knows the state, decides. Joystick players get the same with the fire button: the houses sit north, south, west and east, so fire + direction points at a house (pact offer, or with an ally a radio message); fire alone answers yes; fire held 3 s breaks the pact. Messages and the status bar carry the results: **no new frame types** were needed. |
+| 21 | Which house a player belongs to | **The platform in `HELLO` picks the house**: `ATARI` → 1 Atari, `C64` → 2 Commodore, `APPLE2` → 3 Apple, `CPC` → 4 Amstrad | It is a contest between the home computers, so each machine plays for its own house. If that house is taken (a second Atari, or a seat still held for a lost connection), the player gets the next free house instead of being turned away. Other platforms (bots, `PYTHON`) take the first free house. Decided 2026-11-29; before, every player got the first free seat. |
 
 ## Map
 
@@ -143,7 +144,7 @@ The prototype (`server/quest_server.py`, `clients/`, `tools/quest_bot.py`) alrea
 
 Figure kinds in `FIGURES`: 1 = player, 2 = orc, 3 = player away, 4 = aether core (decision 18), 5 = skeleton, 6 = dragon, 7 = player with a bounty (shown with `!`), 8 = aether phantom (`W`). When a player carries the core, the core has the same position. Figure IDs: 1–4 the players, then the guardians, the core, the phantoms.
 
-Also in the prototype: no lobby (whoever comes plays at once, up to 4 players), player n belongs to house n and starts in its citadel (house 1 north, 2 south, 3 west, 4 east), rules v2 from [`rules.md`](rules.md).
+Also in the prototype: no lobby (whoever comes plays at once, up to 4 players), player n belongs to house n and starts in its citadel (house 1 north, 2 south, 3 west, 4 east); the platform picks the house (decision 21), rules v2 from [`rules.md`](rules.md).
 
 ## Byte budget at 9600 baud
 

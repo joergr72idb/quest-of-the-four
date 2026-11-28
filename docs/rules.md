@@ -18,7 +18,7 @@ The game texts below are those of the Aetheria theme in English (the default). `
 
 ## Goal and siege
 
-Every house has a citadel: house 1 (Atari) in the north, 2 (Commodore) in the south, 3 (Apple) in the west, 4 (Amstrad) in the east.
+Every house has a citadel: house 1 (Atari) in the north, 2 (Commodore) in the south, 3 (Apple) in the west, 4 (Amstrad) in the east. Each machine plays for its own house: an Atari joins house Atari, a C64 house Commodore, an Apple II house Apple, a CPC house Amstrad. If that house is already taken, for example by a second Atari, the player gets the next free house.
 
 - A carrier who steps onto the home floor of their own citadel starts the **siege**: everybody gets `HOUSE ATARI HOLDS THE CORE! (25)`, and status field 7 counts down.
 - If the carrier is still on their home floor with the core after **25** ticks, their house wins the round. If they have a pact, **both houses win**.

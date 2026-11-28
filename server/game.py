@@ -43,6 +43,9 @@ BLOCKING = {WALL, MOUNTAIN}
 SLOW = {SWAMP: 2}                               # ticks per cell
 
 MAX_PLAYERS = 4
+# Each machine plays for its own house (decision 21): the platform from HELLO picks the seat.
+# Machines not listed here (bots, the Python client) take the first free house.
+HOUSE_OF = {"ATARI": 1, "C64": 2, "C128": 2, "APPLE2": 3, "CPC": 4}
 VIEW_W, VIEW_H = 20, 17                         # decision 10
 VIEW_PX, VIEW_PY = 10, 8                        # decision 12
 DIRS = {"U": (0, -1), "D": (0, 1), "L": (-1, 0), "R": (1, 0), "N": (0, 0)}
@@ -432,7 +435,11 @@ class Game:
         free = [s for s in range(1, MAX_PLAYERS + 1) if s not in self.players]
         if not free:
             return None
-        slot = free[0]
+        # its own house if that is free; if not (a second Atari, or the seat is still held for
+        # one whose connection is gone), the next free house, so nobody is turned away
+        slot = HOUSE_OF.get(platform.upper(), free[0])
+        if slot not in free:
+            slot = free[0]
         x, y = self.free_near(*self.spawns[slot - 1])
         p = Player(slot, name, platform, writer, Figure(slot, KIND_PLAYER, x, y, RULES["hp"]))
         self.players[slot] = p

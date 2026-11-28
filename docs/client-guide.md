@@ -30,7 +30,7 @@ So on these four machines the core is used unchanged: all four clients compile t
 
 ```
  1  TCP connection to <server>:6540
- 2  send:      HELLO <PLATFORM> <NAME> <VARIANT>\r\n
+ 2  send:      HELLO <PLATFORM> <NAME> <VARIANT>\r\n   (the platform picks the house, see below)
  3  receive:   MAP <w> <h> <bytes>\r\n   followed by <bytes> bytes of map
  4  receive:   START <tick-ms> <player> <token>\r\n
  5  binary from here on: read frames [type][length][payload], redraw on TICK
@@ -95,7 +95,7 @@ Up to `START` everything is text; lines end with CR LF. A client should take LF 
 | Line | What to do |
 |---|---|
 | `MAP <w> <h> <bytes>` | `w` and `h` are 1–64, `bytes` = `w × h`, otherwise abort. Exactly `bytes` bytes of map follow directly after the LF. Byte `y × w + x` is the cell (x, y). Keep the whole map in RAM. |
-| `START <tick-ms> <player> <token>` | comes after the map. Remember the player number 1–4 and the token. Frames start with the next byte. `tick-ms` is for information only: the client follows the `TICK` frames, not a clock of its own. |
+| `START <tick-ms> <player> <token>` | comes after the map. Remember the player number 1–4 and the token. The player number is your house: `ATARI` gets 1, `C64` 2, `APPLE2` 3, `CPC` 4 (decision 21 in protocol.md); if that house is taken, or for any other platform, the next free one. A client for a new machine sends its own platform name and takes whatever house it is given. Frames start with the next byte. `tick-ms` is for information only: the client follows the `TICK` frames, not a clock of its own. |
 | `ERR FULL` | four players are already there. The server closes the connection. Don't retry by yourself. |
 | `ERR EXPECTED HELLO` | the first line was not a valid `HELLO`. |
 
