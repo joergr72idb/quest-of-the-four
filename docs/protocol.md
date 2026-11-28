@@ -1,6 +1,6 @@
 # Quest Protocol 1
 
-Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt, die Zellbreite und die Position des Spielers stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
+Status: **Entwurf**. Die Grundsatzentscheidungen, Tick-Länge, Ports, der Aufbau der Binär-Frames, das Kartenformat, der sichtbare Ausschnitt, die Zellbreite, die Position des Spielers und welche Figuren der Server schickt, stehen (2026-11-28). Offen sind noch die einzelnen Spiel-Frames, weil sie von den Regeln abhängen. Diese Datei ist die Quelle der Wahrheit für das Protokoll, nicht der Code einzelner Clients.
 
 Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „Protocol 2“ schon das HTTP-Polling auf Port 8080.
 
@@ -20,6 +20,7 @@ Der Name ist absichtlich nicht „Protocol 2“. In `retro-game-battle` ist „P
 | 10 | Sichtbarer Ausschnitt | **20×11 Zellen** | Entspricht dem gezeichneten Layout im Konzept. Weil die Karte einmal kommt, scrollt jeder Client seinen Ausschnitt selbst; das Protokoll überträgt keinen Ausschnitt. Ersetzt den 11×11-Ausschnitt mit der Bedingung `x < 22 && y < 22`, gilt jetzt `x < 20 && y < 11`. |
 | 11 | Zeichen pro Zelle | **2 Zeichen breit**, der Ausschnitt füllt die 40 Spalten | Im Prototyp auf dem Atari verglichen ([1 Zeichen](screenshots/atari-layout1.png), [2 Zeichen](screenshots/atari-layout2.png)): Mit 2 Zeichen sind die Zellen ungefähr quadratisch, Wächter bekommen eine zweiteilige Form und Spieler Figur plus Nummer. Unter dem Ausschnitt bleiben 13 Zeilen für Statusleiste und Meldungen. Betrifft nur die Clients mit 40 Spalten; das Protokoll ändert sich nicht. |
 | 12 | Position des Spielers im Ausschnitt | **Zelle 10 von 0–19, Zeile 5 von 0–10**; am Kartenrand bleibt der Ausschnitt stehen | Bei 20 Zellen gibt es keine Mitte: Zelle 10 liegt eine halbe Zelle rechts davon (Bildschirmspalten 20–21), links sind 10 Zellen zu sehen, rechts 9. Zeile 5 ist die echte Mitte. Ein 19 Zellen breiter Ausschnitt hätte eine echte Mitte, würde aber Entscheidung 10 ändern. Am Rand stehen bleiben heißt: Der Bildschirm ist immer voll Karte, der Spieler wandert dort aus der Mitte. Betrifft nur die Clients; das Protokoll ändert sich nicht. |
+| 13 | Welche Figuren der Server schickt | **Nur die im Ausschnitt des Spielers** | Der Server kennt Karte und Positionen und rechnet den Ausschnitt jedes Spielers nach denselben Regeln wie der Client (Entscheidungen 10 und 12). Die Clients sind Open Source; schickte der Server alle Figuren, könnte ein umgebauter Client alle Spieler und Wächter auf der Karte zeigen, ein Vorteil beim Kopfgeld und in der Diplomatie. Spart außerdem Bytes. Die Clients ändern sich nicht: `FIGURES` ist ohnehin jeden Tick die vollständige Liste, eine fehlende Figur ist einfach nicht sichtbar. Ob Verbündete einander sehen, kommt mit den Regeln, als eigener Frame. |
 
 ## Karte
 
@@ -92,7 +93,7 @@ Der Prototyp (`server/quest_server.py`, `clients/atari/`, `tools/quest_bot.py`) 
 | `MOVE <U\|D\|L\|R\|N>` | Client → Server | nur bei Änderung; der Server bewegt die Figur einen Schritt pro Tick, solange nicht `N` |
 | `BYE` | Client → Server | Verbindung beenden |
 | `ERR FULL`, `ERR EXPECTED HELLO` | Server → Client | danach schließt der Server die Verbindung |
-| 0x10 `FIGURES` | Server → Client | alle Figuren, je 4 Byte `[id][art][x][y]`; id 1–4 = Spieler, ab 5 Wächter; art 1 = Spieler, 2 = Wächter |
+| 0x10 `FIGURES` | Server → Client | die Figuren im Ausschnitt des Spielers (Entscheidung 13), je 4 Byte `[id][art][x][y]`; id 1–4 = Spieler, ab 5 Wächter; art 1 = Spieler, 2 = Wächter |
 | 0x12 `MSG` | Server → Client | ASCII-Text, höchstens 38 Byte, für die Meldungszeilen |
 
 Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler), keine Regeln (kein Kampf, keine HP), Wächter laufen zufällig.
@@ -104,7 +105,7 @@ Außerdem im Prototyp: keine Lobby (wer kommt, spielt sofort mit, bis 4 Spieler)
 | Übertragung | Größe (Annahme) | Dauer bei 9600 Baud |
 |---|---|---|
 | Karte einmal pro Match, höchstens 64×64 Zellen à 1 Byte | höchstens 4096 Byte | höchstens etwa 4,3 s, einmalig vor `START` |
-| Figuren pro Tick: 4 Spieler + 8 Wächter à 4 Byte | 48 Byte | etwa 50 ms |
+| Figuren pro Tick: höchstens 4 Spieler + 8 Wächter à 4 Byte, nur die im Ausschnitt | höchstens 48 Byte | höchstens etwa 50 ms |
 | Statusleiste und Meldungen, nur bei Änderung | unter 60 Byte | etwa 60 ms |
 | Frame-Köpfe (2 Byte pro Frame) und `TICK` (3 Byte) | etwa 10 Byte | etwa 10 ms |
 
@@ -138,7 +139,6 @@ Die Eingaben des Clients (Bewegung, Pakt, Funksprüche) bleiben voraussichtlich 
 ## Noch offen
 
 - Regeldauern (z. B. Respawn nach 5 Ticks): in Ticks oder in Sekunden festlegen? In Ticks ändert sich ihre echte Dauer, wenn der Tick angepasst wird
-- Figuren: Schickt der Server alle Figuren oder nur die im Ausschnitt? Nur die im Ausschnitt spart Bytes und erschwert Schummeln, die Karte selbst kennt aber jeder Client ganz (der Prototyp schickt alle)
 - Die endgültige Tile-Liste (hängt von den Regeln ab)
 - Die Spiel-Frames 0x10–0x7F im Einzelnen (hängen von den Regeln ab)
 - Eingabe-Befehle: Bewegung, Pakt `P`/`Y`/`N`, `X`, Funksprüche `1`–`4`, auf dem Joystick abgebildet

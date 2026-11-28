@@ -33,6 +33,8 @@ WALKABLE = {FLOOR}
 
 MAX_PLAYERS = 4
 GUARDIANS = 8
+VIEW_W, VIEW_H = 20, 11                 # decision 10
+VIEW_PX, VIEW_PY = 10, 5                # decision 12
 DIRS = {"U": (0, -1), "D": (0, 1), "L": (-1, 0), "R": (1, 0), "N": (0, 0)}
 
 
@@ -52,7 +54,7 @@ def make_map(w, h, rng):
         m[y][0] = m[y][w - 1] = WALL
 
     for _ in range(9):                                  # rooms
-        rw, rh = rng.randint(6, 12), rng.randint(5, 9)
+        rw, rh = rng.randint(6, min(12, w - 8)), rng.randint(5, min(9, h - 8))   # fits from 16x16
         rx, ry = rng.randint(3, w - rw - 4), rng.randint(3, h - rh - 4)
         for x in range(rx, rx + rw):
             m[ry][x] = m[ry + rh - 1][x] = WALL
@@ -177,8 +179,18 @@ class Game:
                     g.x, g.y = nx, ny
         self.counter = (self.counter + 1) & 0xFF
 
+    def viewport(self, p):
+        """The player's 20x11 viewport, same rules as the clients (decisions 10 and 12):
+        player in cell 10, row 5, the viewport stops at the map edge."""
+        ox = min(max(p.fig.x - VIEW_PX, 0), max(self.w - VIEW_W, 0))
+        oy = min(max(p.fig.y - VIEW_PY, 0), max(self.h - VIEW_H, 0))
+        return ox, oy
+
     def tick_bytes(self, p):
-        figs = [q.fig for q in self.players.values()] + self.guardians
+        # only the figures in this player's viewport (decision 13): no radar for modified clients
+        ox, oy = self.viewport(p)
+        figs = [f for f in [q.fig for q in self.players.values()] + self.guardians
+                if ox <= f.x < ox + VIEW_W and oy <= f.y < oy + VIEW_H]
         out = frame(T_FIGURES, b"".join(bytes([f.id, f.kind, f.x, f.y]) for f in figs))
         for m in p.msgs:
             out += frame(T_MSG, m.encode("ascii", "replace")[:38])
