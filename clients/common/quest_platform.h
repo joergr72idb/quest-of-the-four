@@ -11,6 +11,7 @@
  *   PLAT_TITLE     the line under the title on the connect screen
  *   PLAT_HZ        how often plat_clock() counts per second
  *   PLAT_PETSCII   (C64 only) string literals are PETSCII: lines are converted on the wire
+ *   PLAT_POLL_GAP  (optional) clock counts between two network polls, for slow buses (Atari: 2)
  *   SERVER_HOST, SERVER_PORT, PLAYER_NAME   the defaults, set by the Makefile
  *
  * Text: the core passes text as the compiler stores its literals (PETSCII on the C64, ASCII

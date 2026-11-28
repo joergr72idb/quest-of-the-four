@@ -44,7 +44,7 @@ Controls on the Atari: joystick (hold = keep walking) or CTRL+arrow keys (one st
 
 ## What is in the repo
 
-- `server/quest_server.py`: the server, Python standard library only. TCP 6540, 600 ms tick, 64×64 map (`--size 33` for the fair arena). Shows the whole map in the terminal (`--no-view` for log lines), and `/map` and `/chronicle` in the browser (port 8541, `--web 0` turns them off). The war barometer is kept in `server/data/`. WebSocket (8540) is still missing.
+- `server/quest_server.py`: the server, Python standard library only. TCP 6540, 450 ms tick, 64×64 map, `--difficulty easy` for first games (`--size 33` for the fair arena). Shows the whole map in the terminal (`--no-view` for log lines), and `/map` and `/chronicle` in the browser (port 8541, `--web 0` turns them off). The war barometer is kept in `server/data/`. WebSocket (8540) is still missing.
 - `server/game.py`: rules v2, all numbers in `RULES` and `GUARDIANS`.
 - `themes/aetheria/`: the theme pack: `theme.json` (all texts), `tiles.txt` (the graphics as readable pixel grids, for the Atari and the browser).
 - `clients/`: the retro clients in C. `common/` is the shared core (protocol and game flow, [README](clients/common/README.md)); [`atari/`](clients/atari/README.md), [`c64/`](clients/c64/README.md), [`apple2/`](clients/apple2/README.md) and [`cpc/`](clients/cpc/README.md) each add their `platform.c` (screen, font, joystick, keyboard) and are built with their kit (`make`, `make run`, `make shot`). The default server is 192.168.17.158:6540; `make SERVER=... PORT=...` builds for another.

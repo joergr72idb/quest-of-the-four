@@ -39,7 +39,7 @@ KIND_ASCII = {K_ORC: "oo", K_SKELETON: "ss", K_DRAGON: "DD", K_CORE: "<>", K_PHA
 DIPLOMACY = "PYNX1234"          # keys the server interprets (pact, answer, break, radio)
 
 PING_AFTER = 5                  # seconds without a line of ours (decision 14)
-SILENCE_LOST = 10               # seconds without a byte from the server = connection gone
+SILENCE_LOST = 20               # seconds without a byte from the server = connection gone
 RECONNECT_TRIES, RECONNECT_EVERY = 30, 2    # about as long as the server holds us (60 s)
 
 

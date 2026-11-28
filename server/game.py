@@ -54,16 +54,18 @@ FIRE_RADIO = {"U": 1, "R": 2, "D": 3, "L": 4}
 # ---- the numbers (docs/rules.md); durations in ticks --------------------------------------
 
 RULES = {
-    "tick_ms": 600,         # default tick length (decision 5, revised 2026-11-28)
+    "tick_ms": 450,         # default tick length (decision 5, revised 2026-11-28: 250 -> 600 -> 450)
     "hp": 20,               # hit points of a hero
     "damage": 3,            # a hero's blow
-    "hit": 70,              # chance of a blow to hit, in percent
+    "hit": 70,              # chance of a hero's blow to hit, in percent
+    "guardian_hit": 70,     # the same for guardians and phantoms
     "respawn": 5,           # ticks until a fallen hero is back in the citadel
     "rune": 20,             # ticks a rune lasts
     "burden": 4,            # the carrier of the core skips every 4th tick
     "moon_phase": 25,       # ticks per moon phase
     "full_moon_portal": 15, # ticks the third moon gate stays open
     "shrine_hp": 7,         # a shrine heals a hero with at most this many HP (a third)
+    "shrine_cooldown": 0,   # ticks before the same hero can be healed again
     "shield": 10,           # ticks of SHIELD after a shrine
     "eclipse_view": (6, 5), # double new moon: figures only this far away (cells, x and y)
     "forest_view": 1,       # a hero in the forest is seen only from this close
@@ -72,16 +74,39 @@ RULES = {
     "dragon_leash": 8,      # the dragon stays this close to the middle
     "round_pause": 20,      # ticks between a victory and the next round
     "sigils": 3,            # different guardian kinds a hero must defeat to lift the seal
+    "share_sigils": False,  # allies count their sigils together
     "hold": 25,             # ticks the carrier must hold the core on their home floor
     "pact_offer": 15,       # ticks a pact offer waits for an answer
     "pick_house": 10,       # ticks after P to type the house number
     "bounty": 30,           # ticks a traitor carries the bounty
     "radio_gap": 2,         # ticks between two radio messages of one hero
-    "phantoms_after": 400,  # ticks of a round until the aether phantoms rise (4 min at 600 ms)
+    "phantoms_after": 533,  # ticks of a round until the aether phantoms rise (4 min at 450 ms)
     "phantoms": 2,          # how many
     "phantom_damage": 4,
     "phantom_rest": 3,      # phantoms rest every 3rd tick: a bit slower than the carrier
 }
+
+# --difficulty: what each level changes in RULES (docs/rules.md, difficulty)
+DIFFICULTY = {
+    "normal": {},
+    "easy": {
+        "sigils": 2,            # any two guardian kinds: the dragon becomes optional
+        "share_sigils": True,   # an ally's sigils count too
+        "chase": 3,             # guardians notice you later
+        "guardian_hit": 50,     # and miss more often
+        "guardian_respawn": 90, # and stay away longer
+        "shrine_hp": 99,        # shrines heal at any HP ...
+        "shrine_cooldown": 20,  # ... once per 20 ticks per hero
+        "respawn": 3,           # a fallen hero is back sooner
+    },
+}
+
+
+def set_difficulty(name):
+    """Changes RULES for the whole server (one game per server)."""
+    RULES.update(DIFFICULTY[name])
+    RULES["difficulty"] = name
+
 
 # kind: (name in the theme, count on a 64x64 map, HP, damage, rune for the victor)
 GUARDIANS = {
@@ -230,6 +255,7 @@ class Player:
         self.pick_house_until = 0                       # after P: the next digit is a house
         self.bounty_until = 0                           # broke a pact: hunted until this tick
         self.last_radio = -99
+        self.shrine_ready = 0                           # tick from which a shrine heals us again
         self.sent = [None] * 8                          # status fields the client already has
 
 
@@ -390,6 +416,12 @@ class Game:
             p.fig.kind = KIND_BOUNTY
         else:
             p.fig.kind = KIND_PLAYER
+
+    def sigils_of(self, p):
+        """The sigils that count for p: their own, and on the easy level their ally's too."""
+        if RULES["share_sigils"] and p.ally and p.ally in self.players:
+            return p.sigils | self.players[p.ally].sigils
+        return p.sigils
 
     def allies(self, a, b):
         return isinstance(a, Player) and isinstance(b, Player) and a.ally == b.slot
@@ -623,13 +655,13 @@ class Game:
         tile = self.map[y][x]
         if self.carrier is None and (x, y) == (self.core.x, self.core.y):
             if self.sealed():
-                if len(p.sigils) >= RULES["sigils"]:
+                if len(self.sigils_of(p)) >= RULES["sigils"]:
                     self.open_seal()
                     text = self.t("seal_broken", name=p.name)
                     self.broadcast(text)
                     self.event("SEAL_OPEN", text, p.slot)
                 else:
-                    p.msgs.append(self.t("sealed", n=len(p.sigils), of=RULES["sigils"]))
+                    p.msgs.append(self.t("sealed", n=len(self.sigils_of(p)), of=RULES["sigils"]))
             if not self.sealed():
                 self.carrier = p
                 self.broadcast(self.t("core_taken", name=p.name))
@@ -642,7 +674,9 @@ class Game:
             self.event("SIEGE", text, p.slot)
         if tile == MOONGATE:
             self.warp(p)
-        elif tile == SHRINE and p.fig.hp <= RULES["shrine_hp"]:
+        elif tile == SHRINE and p.fig.hp <= RULES["shrine_hp"] and p.fig.hp < p.fig.hpmax \
+                and self.ticks >= p.shrine_ready:
+            p.shrine_ready = self.ticks + RULES["shrine_cooldown"]
             p.fig.hp = p.fig.hpmax
             if p.rune not in ("DEF", "BOTH"):
                 p.rune, p.rune_until = "DEF", self.ticks + RULES["shield"]
@@ -678,7 +712,7 @@ class Game:
             if isinstance(attacker, Player):
                 attacker.msgs.append(self.t("phantom_immune"))
             return
-        if self.rng.randrange(100) >= RULES["hit"]:
+        if self.rng.randrange(100) >= RULES["hit" if isinstance(attacker, Player) else "guardian_hit"]:
             if isinstance(attacker, Player):
                 attacker.msgs.append(self.t("missed"))
             return
@@ -764,7 +798,7 @@ class Game:
         self.moon_open = False
         for p in self.players.values():
             p.dead_until, p.rune, p.waited, p.dir, p.step = 0, None, 0, "N", None
-            p.sigils, p.ally, p.bounty_until, p.pick_house_until = set(), None, 0, 0
+            p.sigils, p.ally, p.bounty_until, p.pick_house_until, p.shrine_ready = set(), None, 0, 0, 0
             self.player_kind(p)
             p.fig.hp = p.fig.hpmax
             p.fig.x, p.fig.y = -1, -1                   # off the map while the others are placed
@@ -961,7 +995,8 @@ class Game:
         else:
             moons = "%s: %s/%s" % (s["moons"], phases[self.solis], phases[self.lunaris])
         if self.sealed():
-            letters = [th["guardians"][GUARDIANS[k][0]][0] if k in p.sigils else "-" for k in GUARDIANS]
+            have = self.sigils_of(p)
+            letters = [th["guardians"][GUARDIANS[k][0]][0] if k in have else "-" for k in GUARDIANS]
             seal = "%s: %s" % (s["sigils"], " ".join(letters))
         else:
             seal = "%s: %s" % (s["seal"], s["open"])

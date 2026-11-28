@@ -22,10 +22,10 @@ import time
 from urllib.parse import urlparse, parse_qs
 
 from game import (Game, DIRS, MAX_PLAYERS, GRASS, WALL, SWAMP, FOREST, MOUNTAIN, MOONGATE, SHRINE,
-                  ALTAR, HOME, ROOT, RULES)
+                  ALTAR, HOME, ROOT, RULES, DIFFICULTY, set_difficulty)
 import tiles as tilesfile
 
-SILENCE = 15            # seconds without a line from the client = gone (decision 14)
+SILENCE = 30            # seconds without a line from the client = gone (decision 14, was 15 until 2026-11-28)
 HOLD = 60               # seconds a gone player's figure is held for a reconnect (decision 15)
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
@@ -237,6 +237,8 @@ async def main():
     ap.add_argument("--size", type=int, default=64, help="map width and height (20-64; below 20 the four citadels do not fit)")
     ap.add_argument("--seed", type=int, default=4)
     ap.add_argument("--theme", default="aetheria", help="theme pack in themes/")
+    ap.add_argument("--difficulty", default="normal", choices=sorted(DIFFICULTY),
+                    help="easy: two sigils, weaker guardians, kinder healing (docs/rules.md)")
     ap.add_argument("--lang", default="en", help="language of the game texts: en, or a file in themes/<theme>/lang/ (de)")
     ap.add_argument("--data", default=os.path.join(ROOT, "server", "data"),
                     help="folder for the war barometer (wins per house)")
@@ -255,6 +257,7 @@ async def main():
             print("terminal too small for the overview (%dx%d, needs %dx%d) - use --no-view"
                   % (cols, rows, size, size // 2 + 14))
             return
+    set_difficulty(a.difficulty)
     game = Game(size, size, a.tick, a.seed, a.theme, a.data, a.lang)
     game.tiles = tilesfile.parse(os.path.join(ROOT, "themes", a.theme, "tiles.txt"))
     game.echo = not view
@@ -267,8 +270,8 @@ async def main():
     if view:
         sys.stdout.write("\x1b[?1049h\x1b[?25l")        # alternate screen, cursor off
     else:
-        print("Quest of the Four server prototype on TCP %d, tick %d ms, map %dx%d"
-              % (a.port, a.tick, size, size), flush=True)
+        print("Quest of the Four server prototype on TCP %d, tick %d ms, map %dx%d, difficulty %s"
+              % (a.port, a.tick, size, size, a.difficulty), flush=True)
     try:
         async with server:
             await asyncio.gather(server.serve_forever(), srv.ticker())

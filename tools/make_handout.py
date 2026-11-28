@@ -77,8 +77,8 @@ TEXT = {
             ("orc", "<b>Earn the sigils.</b> The core rests sealed on an altar in the swamp. Defeat an orc, a skeleton and the dragon: each gives you its sigil and a rune."),
             ("altar", "<b>Break the seal.</b> With all three sigils, step onto the altar and the core is yours. At a double full moon the seal opens for everybody for a while."),
             ("hero_core", "<b>Carry it home.</b> The core is heavy: you skip every 4th step. Everybody's compass points at you now."),
-            ("home", "<b>Hold the siege.</b> On your own home floor, hold the core for %d ticks (about %d s). Fall or step out, and the siege is broken." % (R["hold"], R["hold"] * R["tick_ms"] // 1000)),
-            ("phantom", "<b>Hurry.</b> After %d minutes the seal breaks by itself and the aether phantoms rise. They cannot be harmed, and they hunt the carrier." % (R["phantoms_after"] * R["tick_ms"] // 60000)),
+            ("home", "<b>Hold the siege.</b> On your own home floor, hold the core for %d ticks (about %d s). Fall or step out, and the siege is broken." % (R["hold"], round(R["hold"] * R["tick_ms"] / 1000))),
+            ("phantom", "<b>Hurry.</b> After %d minutes the seal breaks by itself and the aether phantoms rise. They cannot be harmed, and they hunt the carrier." % (round(R["phantoms_after"] * R["tick_ms"] / 60000))),
         ],
         "win": "A held siege wins the round for your house <b>and for your ally's house</b>. The war barometer on the cloth map counts the wins.",
         "screen_h": "Your screen",
@@ -153,6 +153,7 @@ TEXT = {
             "The carrier is slow and everybody knows where they are. Escort your ally, or ambush in the forest.",
             "The best moment for betrayal is just before the other side's siege ends. The best answer is the bounty.",
         ],
+        "easy": "<b>Easy level</b> (if the organiser starts the server with <code>--difficulty easy</code>): any <b>two</b> sigils lift the seal, and an ally's sigils count too; guardians notice you from 3 cells and hit only half the time; shrines heal at any HP (once per 20 ticks); a fallen hero is back after 3 ticks.",
         "watch": "Watch the game in the browser: <b>/map</b> (the cloth map) and <b>/chronicle</b> (every event as a scene, with sound) on port 8541 of the server.",
         "foot": "Quest of the Four · prototype, rules v2 (2026-11-28) · all numbers are provisional",
     },
@@ -164,8 +165,8 @@ TEXT = {
             ("orc", "<b>Siegel verdienen.</b> Der Kern ruht versiegelt auf einem Altar im Sumpf. Besiege einen Ork, ein Skelett und den Drachen: Jeder gibt dir sein Siegel und eine Rune."),
             ("altar", "<b>Das Siegel brechen.</b> Mit allen drei Siegeln betrittst du den Altar, und der Kern gehört dir. Bei Doppel-Vollmond öffnet sich das Siegel eine Weile für alle."),
             ("hero_core", "<b>Ihn heimtragen.</b> Der Kern ist schwer: Jeden 4. Schritt setzt du aus. Der Kompass aller zeigt jetzt auf dich."),
-            ("home", "<b>Die Belagerung halten.</b> Auf deinem eigenen Heimatboden musst du den Kern %d Ticks halten (etwa %d s). Fällst du oder trittst hinaus, ist die Belagerung gebrochen." % (R["hold"], R["hold"] * R["tick_ms"] // 1000)),
-            ("phantom", "<b>Beeil dich.</b> Nach %d Minuten bricht das Siegel von selbst, und die Äther-Phantome erheben sich. Sie sind unverwundbar und jagen den Träger." % (R["phantoms_after"] * R["tick_ms"] // 60000)),
+            ("home", "<b>Die Belagerung halten.</b> Auf deinem eigenen Heimatboden musst du den Kern %d Ticks halten (etwa %d s). Fällst du oder trittst hinaus, ist die Belagerung gebrochen." % (R["hold"], round(R["hold"] * R["tick_ms"] / 1000))),
+            ("phantom", "<b>Beeil dich.</b> Nach %d Minuten bricht das Siegel von selbst, und die Äther-Phantome erheben sich. Sie sind unverwundbar und jagen den Träger." % (round(R["phantoms_after"] * R["tick_ms"] / 60000))),
         ],
         "win": "Eine gehaltene Belagerung gewinnt die Runde für dein Haus <b>und das Haus deines Verbündeten</b>. Das Kriegs-Barometer auf der Stoffkarte zählt die Siege.",
         "screen_h": "Dein Bildschirm",
@@ -240,6 +241,7 @@ TEXT = {
             "Der Träger ist langsam, und alle wissen, wo er ist. Begleite deinen Verbündeten, oder lauere im Wald.",
             "Der beste Moment für Verrat ist kurz bevor die Belagerung der anderen endet. Die beste Antwort ist das Kopfgeld.",
         ],
+        "easy": "<b>Leichte Stufe</b> (<code>--difficulty easy</code>): zwei beliebige Siegel reichen, die des Verbündeten zählen mit; Wächter bemerken dich erst auf 3 Felder und treffen nur halb so oft; Schreine heilen immer (alle 20 Ticks); Gefallene sind nach 3 Ticks zurück.",
         "watch": "Das Spiel im Browser verfolgen: <b>/map</b> (die Stoffkarte) und <b>/chronicle</b> (jedes Ereignis als Szene, mit Ton) auf Port 8541 des Servers.",
         "foot": "Quest of the Four · Prototyp, Regeln v2 (28.11.2026) · alle Zahlen sind vorläufig",
     },
@@ -346,7 +348,7 @@ def build(lang):
 <div><h2>%(guard_h)s</h2><table><tr><th>%(g0)s</th><th>%(g1)s</th><th>%(g2)s</th><th>%(g3)s</th></tr>%(guards)s</table>
 <p class="small">%(guard_note)s</p></div></div>
 <div class="cols"><div><h2>%(tips_h)s</h2><ul>%(tips)s</ul></div><div><h2>&nbsp;</h2>
-<p class="watch">%(watch)s</p></div></div>
+<p class="watch">%(watch)s</p><p class="watch" style="background:#f7efe0;font-size:8.4pt;margin-top:4px">%(easy)s</p></div></div>
 %(foot2)s</section></body></html>""" % dict(
         lang=lang, title=tx["title"], css=CSS, head=head, goal_h=tx["goal_h"], steps=steps, win=tx["win"],
         screen_h=tx["screen_h"], screen_p=tx["screen_p"], screen=screen, fields=fields_dl,
@@ -356,7 +358,7 @@ def build(lang):
         r0=tx["radio_cols"][0], r1=tx["radio_cols"][1], r2=tx["radio_cols"][2], radio=radio,
         guard_h=tx["guard_h"], g0=tx["guard_cols"][0], g1=tx["guard_cols"][1], g2=tx["guard_cols"][2],
         g3=tx["guard_cols"][3], guards=guards, guard_note=tx["guard_note"], world_h=tx["world_h"], world=li(tx["world"]),
-        tips_h=tx["tips_h"], tips=li(tx["tips"]), watch=tx["watch"])
+        tips_h=tx["tips_h"], tips=li(tx["tips"]), watch=tx["watch"], easy=tx["easy"])
 
 
 def main():

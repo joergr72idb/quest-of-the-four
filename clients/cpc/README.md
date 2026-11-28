@@ -13,7 +13,7 @@ In CPCSyntaxError with M4 emulation, against the server with two test bots, afte
 - Landscape is green and stone is white.
 - Your own hero, your home floor, the core, shrines and the altar are yellow, house Amstrad's colour. Your own hero is inverse.
 
-The firmware draws slowly, so the core redraws only the cells that changed. With that, the client kept up with the 600 ms tick while walking (no `BEHIND` in the test).
+The firmware draws slowly, so the core redraws only the cells that changed. With that, the client kept up with the 600 ms tick of the time (the tick is 450 ms since) while walking (no `BEHIND` in the test).
 
 ## Controls
 

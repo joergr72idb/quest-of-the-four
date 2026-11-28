@@ -31,4 +31,5 @@ Things the four ports ran into, so you don't have to:
 - **The C64:** cc65 stores string literals in PETSCII. The core converts lines on the wire (`PLAT_PETSCII`), and `scr()` in the C64's `platform.c` shows both PETSCII and ASCII.
 - **The C64's memory port `$01`:** after reading the character ROM, put `$01` back to the value it had, not to the KERNAL's `$37`. cc65's startup switches the BASIC ROM off, and the C stack lives in the RAM below it.
 - **The CPC:** the firmware types X and Z for the joystick's fire buttons, and X would break your pact. `plat_init()` maps them to unused codes.
-- **Slow screens:** the core remembers what each map cell shows and only redraws the ones that changed. With that, the CPC keeps up with the 600 ms tick while scrolling.
+- **Slow buses:** on the Atari every poll of the FujiNet is an SIO transaction of about 18 ms. `PLAT_POLL_GAP` in its `platform.h` makes the core ask at most every 2 frames, which leaves more time for input and drawing.
+- **Slow screens:** the core remembers what each map cell shows and only redraws the ones that changed. With that, the CPC kept up with the 600 ms tick while scrolling.

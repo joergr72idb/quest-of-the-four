@@ -2,7 +2,9 @@
 
 As of 2026-11-28. Rules v1 came from the [concept paper, version 4](konzept-fassung-4-2026-11-26.pdf) (German), section 3. Rules v2 adds the rest of section 3 (pacts, radio messages, bounty, phantoms) and what we decided on 2026-11-28 to give the game more of the feel of the classic tile RPGs: a slower pace, blows that can miss, a core that must be earned, and a siege at the end. The rules are decided by the server alone ([`server/game.py`](../server/game.py)); the clients only show what it sends. All numbers are in `RULES` and `GUARDIANS` there and are **provisional**: they will be tuned by playing with real people.
 
-All durations are in **ticks**. A tick is **600 ms** by default (decision 5 in [`protocol.md`](protocol.md), revised 2026-11-28 from 250 ms): about the pace of a turn in the old games, where every step counts. If the tick changes, everything keeps its proportions.
+All durations are in **ticks**. A tick is **450 ms** by default (decision 5 in [`protocol.md`](protocol.md), revised 2026-11-28: 250 ms, then 600 ms, then 450 ms): turn-like, as in the old games, where every step counts, but not sluggish. If the tick changes, everything keeps its proportions.
+
+There are two **difficulty levels**, chosen on the server with `--difficulty` (see [Difficulty](#difficulty)). The numbers below are those of `normal`.
 
 The game texts below are those of the Aetheria theme in English (the default). `--lang de` on the server switches to the German texts in `themes/aetheria/lang/de.json`.
 
@@ -11,7 +13,7 @@ The game texts below are those of the Aetheria theme in English (the default). `
 1. The **aether core** rests **sealed** on its altar in the swamp in the middle.
 2. To lift the seal, a hero needs the **sigils of all three guardian kinds**: orc, skeleton and dragon. Or they wait for the double full moon, which opens the seal for a while.
 3. Whoever carries the core walks it home, slowed by its burden, while everybody else hunts them.
-4. On their own home floor the carrier must **hold the core for 25 ticks (15 s)**: the siege. If they hold, their house wins, and their ally's house with it.
+4. On their own home floor the carrier must **hold the core for 25 ticks (about 11 s)**: the siege. If they hold, their house wins, and their ally's house with it.
 5. If a round drags on for **4 minutes**, the seal breaks and the **aether phantoms** rise to hunt the carrier.
 
 ## Goal and siege
@@ -119,7 +121,7 @@ At most one message every 2 ticks. Without an ally: `NO ALLY TO HEAR YOU`.
 
 ## The aether phantoms
 
-- After **400** ticks of a round (4 minutes at 600 ms) without a win, the seal breaks and **2** phantoms rise far from the core (figure kind 8, ASCII `W`).
+- After **533** ticks of a round (4 minutes at 450 ms) without a win, the seal breaks and **2** phantoms rise far from the core (figure kind 8, ASCII `W`).
 - Phantoms cannot be harmed (`THE PHANTOM CANNOT BE HARMED!`). They hunt the **carrier of the core** and strike for **4**; while the core lies free they gather around it.
 - They rest every 3rd tick, so they are a little slower than a carrier under the burden (who skips every 4th): a carrier who keeps walking stays ahead, one who dawdles is caught.
 - Phantoms never enter a citadel, so a siege is only threatened by heroes.
@@ -131,7 +133,7 @@ A hero with at most **7** HP (a third) who steps onto a shrine gets full HP and 
 
 ## The moons Solis and Lunaris
 
-The moons change their phase every **25** ticks. Solis runs NEW, HALF, FULL, HALF; Lunaris NEW, HALF, FULL. After 12 changes (300 ticks, 3 minutes) everything repeats.
+The moons change their phase every **25** ticks. Solis runs NEW, HALF, FULL, HALF; Lunaris NEW, HALF, FULL. After 12 changes (300 ticks, about 2¼ minutes) everything repeats.
 
 | At every change | The two moon gates wander to new places. |
 |---|---|
@@ -145,6 +147,20 @@ Whoever steps into a moon gate comes out next to the next gate (with three gates
 - Everybody sees their viewport (20×17, decision 10). The server sends only the figures in it (decision 13).
 - **The forest hides heroes**: a hero in the forest can only be seen from one cell away (allies always).
 - The **compass** in the status bar always shows the core, even outside the viewport: direction and distance in cells (`CORE: NE (14)`), `CORE: YOU!` for the carrier.
+
+## Difficulty
+
+`python3 server/quest_server.py --difficulty easy` changes these numbers (`DIFFICULTY` in `server/game.py`); everything else stays as above. Recommended for first games.
+
+| | normal | easy |
+|---|---|---|
+| Sigils to lift the seal | all **3** kinds | any **2** kinds: the dragon is optional |
+| Allies' sigils | each counts their own | counted together |
+| Guardians notice a hero from | 5 cells | **3** cells |
+| Guardians' and phantoms' blows hit | 70 % | **50 %** |
+| A slain guardian is back after | 60 ticks | **90** ticks |
+| Shrine heals | at 7 HP or less | at **any** HP, once per **20** ticks per hero |
+| A fallen hero is back after | 5 ticks | **3** ticks |
 
 ## Status bar
 

@@ -95,7 +95,7 @@ TEXT = {
         ],
         "org_h": "For the organiser",
         "org": [
-            "Start the server so that the VPN players reach the browser pages too: <code>python3 server/quest_server.py --web-host 0.0.0.0</code>. Without bots: four seats for four players.",
+            "Start the server so that the VPN players reach the browser pages too: <code>python3 server/quest_server.py --web-host 0.0.0.0 --difficulty easy</code> (easy is recommended for the first games). Without bots: four seats for four players.",
             "Build the four client files for this server: <code>tools/make_dist.sh</code> (or <code>tools/make_dist.sh &lt;address&gt; 6540</code>), then hand out what is in <code>dist/</code>. The address must be the one the VPN players reach this machine at.",
             "A firewall on the server must let in TCP <b>6540</b> (game) and <b>8541</b> (browser pages).",
             "To check what a client sends: start the server with <code>--log-input</code>.",
@@ -170,7 +170,7 @@ TEXT = {
         ],
         "org_h": "Für den Organisator",
         "org": [
-            "Den Server so starten, dass die VPN-Spieler auch die Browserseiten erreichen: <code>python3 server/quest_server.py --web-host 0.0.0.0</code>. Ohne Bots: vier Plätze für vier Spieler.",
+            "Den Server so starten, dass die VPN-Spieler auch die Browserseiten erreichen: <code>python3 server/quest_server.py --web-host 0.0.0.0 --difficulty easy</code> (für die ersten Spiele empfohlen). Ohne Bots: vier Plätze für vier Spieler.",
             "Die vier Client-Dateien für diesen Server bauen: <code>tools/make_dist.sh</code> (oder <code>tools/make_dist.sh &lt;Adresse&gt; 6540</code>), dann den Inhalt von <code>dist/</code> verteilen. Die Adresse muss die sein, unter der die VPN-Spieler diesen Rechner erreichen.",
             "Eine Firewall auf dem Server muss TCP <b>6540</b> (Spiel) und <b>8541</b> (Browserseiten) durchlassen.",
             "Um zu sehen, was ein Client sendet: den Server mit <code>--log-input</code> starten.",

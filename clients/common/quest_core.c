@@ -25,7 +25,7 @@
  *   row  21      a divider
  *   rows 22-23   the last two messages (MSG frame)
  *
- * Disconnects (decisions 14-16): PING after 5 s without sending anything; 10 s without a byte
+ * Disconnects (decisions 14-16): PING after 5 s without sending anything; 20 s without a byte
  * from the server counts as lost. Then the client reconnects by itself for about a minute and
  * sends the token from START, so the server gives back the same figure.
  */
@@ -46,9 +46,12 @@
 #define T_TEXT    0xFF          /* back to text lines */
 
 #define PING_AFTER   (5 * PLAT_HZ)      /* clock counts: 5 s without a line of ours -> PING */
-#define SILENCE_LOST (10 * PLAT_HZ)     /* 10 s without a byte from the server = lost */
+#define SILENCE_LOST (20 * PLAT_HZ)     /* 20 s without a byte from the server = lost */
 #define FIRE_HOLD    (3 * PLAT_HZ)      /* fire held 3 s = break the pact */
 #define RECONNECTS   30                 /* every 2 s: about as long as the server holds us */
+#ifndef PLAT_POLL_GAP
+#define PLAT_POLL_GAP 0                 /* clock counts between two polls of the network device */
+#endif
 
 /* why a session ended */
 #define END_QUIT  0             /* Q: left on purpose (BYE) */
@@ -107,6 +110,9 @@ static unsigned char rx[128];
 static unsigned char rxpos, rxlen;      /* next unread byte in rx, bytes in rx */
 static unsigned char lost;              /* set once the connection is gone */
 static unsigned int last_rx, last_tx;   /* plat_clock() of the last byte in, last line out */
+#if PLAT_POLL_GAP
+static unsigned int last_poll;          /* plat_clock() of the last network_status() */
+#endif
 static unsigned char quiet_ticks;       /* TICK frames since our last line */
 static unsigned char ping_ticks;        /* PING after this many: 5 s in ticks (from START) */
 
@@ -122,6 +128,13 @@ static unsigned char fill(void)
     if (rxpos < rxlen)
         return 1;
     rxpos = rxlen = 0;
+#if PLAT_POLL_GAP
+    /* a machine whose every poll is a slow bus transaction (the Atari's SIO) asks less often,
+       which leaves more time for input and drawing; a tick still arrives within a poll gap */
+    if (plat_clock() - last_poll < PLAT_POLL_GAP)
+        return 0;
+    last_poll = plat_clock();
+#endif
     if (network_status(spec, &waiting, &connected, &err) != FN_ERR_OK) {
         lost = 1;
         return 0;

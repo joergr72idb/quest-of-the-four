@@ -218,8 +218,8 @@ The client never needs to know what a key means in the game. That is decision 20
 | | Client | Server |
 |---|---|---|
 | after 5 s without a line of its own | sends `PING` | |
-| after 10 s without a byte from the server | the connection counts as gone (the server sends every tick, 600 ms, otherwise) | |
-| after 15 s without a line from the client | | the figure counts as away and is held for 60 s |
+| after 20 s without a byte from the server | the connection counts as gone (the server sends every tick, 450 ms, otherwise) | |
+| after 30 s without a line from the client | | the figure counts as away and is held for 60 s |
 | after a lost connection | reconnect every 2 s, up to 30 times; append `- <TOKEN>` to `HELLO` | recognises the token, gives back the same figure, sends `MAP` and `START` again |
 | after `BYE` | forget the token: next time you are a new player | the figure is gone at once |
 
