@@ -5,7 +5,11 @@
  * ../common/quest_core.c, the interface ../common/quest_platform.h.
  */
 #define PLAT_ID     "CPC"
+#ifdef QUEST_FUJINET
+#define PLAT_TITLE  "SCHNEIDER CPC + FUJINET"    /* make NET=fujinet: a FujiNet board */
+#else
 #define PLAT_TITLE  "SCHNEIDER CPC + M4"
+#endif
 #define PLAT_HZ     50          /* KL TIME PLEASE (300 per second) / 6 */
 
 #ifndef SERVER_HOST
