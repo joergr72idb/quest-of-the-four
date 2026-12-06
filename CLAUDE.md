@@ -39,6 +39,9 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   HELLOC, FNHELLO, DEMO with RUN. `MEMORY &3FFF:LOAD"HELLOC":CALL &4000` restarts HELLOC after its key
   instead of returning to BASIC - old crt0 too, not looked into yet.
   `tools/cpcbin.py` turns the .ihx into an AMSDOS binary. iDSK takes one `-i` per call.
+- **Real M4 vs CPCSyntaxError (2026-12-06, firmware 2.0.8 on a real 6128):** C_NETCONNECT answers **1** on a
+  real M4 (the socket number) where the emulator answers 0: only 0xFF is a refusal (`m4_connect` fixed; Quest of
+  the Four's CPC client then connected and played). Status right after the connect was already 0 on both.
 - M4 protocol details verified against Duke's examples and the emulator source: sizes and ports are
   little-endian, IP addresses last octet first, the socket table updates by itself (poll it).
   `|HTTPGET`/`|HTTPMEM` are not emulated by the "1984" emulator - CPCSyntaxError does them.

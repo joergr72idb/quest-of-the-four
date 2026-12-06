@@ -20,3 +20,4 @@ opt/
 
 # emulated M4 SD card
 m4sd/
+__pycache__/
