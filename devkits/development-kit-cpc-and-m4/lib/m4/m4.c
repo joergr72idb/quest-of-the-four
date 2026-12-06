@@ -206,7 +206,9 @@ unsigned char m4_connect(unsigned char s, const unsigned char *ip, unsigned int 
     req[4] = ip[0];
     req[5] = (unsigned char)port;
     req[6] = (unsigned char)(port >> 8);
-    if (m4_command(C_NETCONNECT, req, 7, 1)[0] != 0)
+    /* only 0xFF is a refusal: a real M4 (firmware 2.0.8) answers 1 here where CPCSyntaxError
+       answers 0 (seen 2026-12-06: the socket was 1) - Duke's examples test for 0xFF too */
+    if (m4_command(C_NETCONNECT, req, 7, 1)[0] == M4_ERROR)
         return M4_ERROR;
     while ((st = m4_sock_status(s)) == M4_CONNECTING)
         ;
