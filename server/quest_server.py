@@ -188,6 +188,8 @@ class Server:
                     continue
                 if cmd[0] == "MOVE" and len(cmd) == 2 and cmd[1] in DIRS:
                     p.dir = cmd[1]
+                    if cmd[1] != "N":                   # a tap shorter than a tick (MOVE U, then
+                        p.step = cmd[1]                 # MOVE N before the tick) still makes one step
                 elif cmd[0] == "STEP" and len(cmd) == 2 and cmd[1] in DIRS and cmd[1] != "N":
                     p.step = cmd[1]                     # one step at the next tick (keyboards)
                 elif cmd[0] in ("KEY", "FIRE") and len(cmd) <= 2:
