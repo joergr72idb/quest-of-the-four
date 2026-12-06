@@ -32,4 +32,4 @@ make shot KEYS='wait 800; joy right 300'  # headless in real time, screenshot ->
 
 On a real CPC with M4: copy `QUEST.BIN` to the M4's SD card and `RUN"QUEST"`.
 
-Tested in the emulator only (2026-11-28): connect, map, status, messages, joystick, `KEY P` + `KEY 2` (a pact offer), scrolling while walking. The kit's test tool sends the joystick as quick taps of the cursor keys, so the test log shows `MOVE R` / `MOVE N` alternating. A real joystick held down sends one `MOVE`.
+On a real Schneider CPC 6128 with an M4 board (firmware 2.0.8) on 2026-12-06: connected and played (needs the CPC kit from 8c12d10 on, which counts the real M4's answer to the connect command correctly). Tested in the emulator (2026-11-28): connect, map, status, messages, joystick, `KEY P` + `KEY 2` (a pact offer), scrolling while walking. The kit's test tool sends the joystick as quick taps of the cursor keys, so the test log shows `MOVE R` / `MOVE N` alternating. A real joystick held down sends one `MOVE`.
