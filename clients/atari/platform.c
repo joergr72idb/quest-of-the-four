@@ -131,7 +131,12 @@ void plat_cell(unsigned char row, unsigned char x, unsigned char tile,
         p[0] = internal('0' + id);
         p[1] = internal('z');
         return;
-    case K_CORE:     p[0] = G_CORE_L;     p[1] = G_CORE_R;     return;
+    case K_CORE:                        /* no colours: a free core is inverse, a sealed one rests on
+                                           the altar (tile = the tile under the figure) */
+        inv = tile == TILE_ALTAR ? 0 : INV;
+        p[0] = G_CORE_L | inv;
+        p[1] = G_CORE_R | inv;
+        return;
     case K_ORC:      p[0] = G_ORC_L;      p[1] = G_ORC_R;      return;
     case K_SKELETON: p[0] = G_SKELETON_L; p[1] = G_SKELETON_R; return;
     case K_DRAGON:   p[0] = G_DRAGON_L;   p[1] = G_DRAGON_R;   return;
