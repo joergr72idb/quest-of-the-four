@@ -133,7 +133,11 @@ void plat_cell(unsigned char row, unsigned char x, unsigned char tile,
         }
         return;
     case K_AWAY:     p[0] = normal('0' + id); p[1] = normal('z'); return;
-    case K_CORE:     a = "<>"; break;
+    case K_CORE:                        /* no colours: a free core is inverse, a sealed one rests on
+                                           the altar (tile = the tile under the figure) */
+        p[0] = tile == TILE_ALTAR ? normal('<') : inverse('<');
+        p[1] = tile == TILE_ALTAR ? normal('>') : inverse('>');
+        return;
     case K_ORC:      a = "oo"; break;
     case K_SKELETON: a = "ss"; break;
     case K_DRAGON:   a = "DD"; break;

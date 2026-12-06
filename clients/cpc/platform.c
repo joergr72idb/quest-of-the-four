@@ -297,7 +297,13 @@ void plat_cell(unsigned char row, unsigned char x, unsigned char tile,
         p = PEN_YELLOW;
         break;
     case K_AWAY:     l = '0' + id; r = 'z'; break;
-    case K_CORE:     l = U(G_CORE_L);     r = U(G_CORE_R);     p = PEN_YELLOW; break;
+    case K_CORE:                        /* a free core is inverse, a sealed one rests on the altar
+                                           (tile = the tile under the figure) - as on the Atari */
+        l = U(G_CORE_L);
+        r = U(G_CORE_R);
+        p = PEN_YELLOW;
+        own = tile != TILE_ALTAR;
+        break;
     case K_ORC:      l = U(G_ORC_L);      r = U(G_ORC_R);      p = PEN_GREEN;  break;
     case K_SKELETON: l = U(G_SKELETON_L); r = U(G_SKELETON_R); break;
     case K_DRAGON:   l = U(G_DRAGON_L);   r = U(G_DRAGON_R);   p = PEN_YELLOW; break;
