@@ -19,7 +19,11 @@
 #define G_UNKNOWN 0x1F          /* '?' */
 #define INV       0x80          /* bit 7 of a screen code: inverse video */
 
-static unsigned char *screen;                  /* 40x24 bytes of screen codes (SAVMSC) */
+unsigned char *plat_screen;                    /* 40x24 bytes of screen codes (SAVMSC) */
+#define screen plat_screen
+unsigned char *plat_rowp;                      /* PLAT_ROW's row */
+unsigned char plat_tl[256], plat_tr[256];       /* tile ID -> left/right screen code */
+static void setup_tiles(void);
 static unsigned char fontbuf[2048];            /* the font goes to the 1 KB boundary inside */
 
 static unsigned char internal(unsigned char c)  /* ATASCII -> screen code */
@@ -51,6 +55,7 @@ unsigned char plat_init(void)
     if (network_init() != FN_ERR_OK)
         return 0;
     setup_font();
+    setup_tiles();
     return 1;
 }
 
@@ -119,7 +124,7 @@ void plat_cell(unsigned char row, unsigned char x, unsigned char tile,
                unsigned char kind, unsigned char id, unsigned char flags)
 {
     unsigned char *p = screen + row * 40 + x * 2;
-    unsigned char l, r, inv = flags & CELL_OWN ? INV : 0;
+    unsigned char inv = flags & CELL_OWN ? INV : 0;
 
     switch (kind) {
     case K_PLAYER:                      /* hero + number, our own inverse */
@@ -144,25 +149,37 @@ void plat_cell(unsigned char row, unsigned char x, unsigned char tile,
     case K_NONE:     break;
     default:         p[0] = p[1] = G_UNKNOWN;                  return;
     }
-    switch (tile) {
-    case TILE_GRASS:    l = G_GRASS_L;    r = G_GRASS_R;    break;
-    case TILE_WALL:     l = G_WALL_L;     r = G_WALL_R;     break;
-    case TILE_SWAMP:    l = G_SWAMP_L;    r = G_SWAMP_R;    break;
-    case TILE_FOREST:   l = G_FOREST_L;   r = G_FOREST_R;   break;
-    case TILE_MOUNTAIN: l = G_MOUNTAIN_L; r = G_MOUNTAIN_R; break;
-    case TILE_MOONGATE: l = G_MOONGATE_L; r = G_MOONGATE_R; break;
-    case TILE_SHRINE:   l = G_SHRINE_L;   r = G_SHRINE_R;   break;
-    case TILE_ALTAR:    l = G_ALTAR_L;    r = G_ALTAR_R;    break;
-    case 0xFF:          l = r = 0;                          break;     /* outside the map */
-    default:
-        if (tile >= TILE_HOME && tile < TILE_HOME + 4) {
-            l = G_HOME_L | inv;         /* our own home floor inverse: no colours */
-            r = G_HOME_R | inv;
-        } else
-            l = r = G_UNKNOWN;
+    p[0] = plat_tl[tile] | inv;
+    p[1] = plat_tr[tile] | inv;
+}
+
+/* the tile tables: tile ID -> two screen codes (our own home floor: plus inverse) */
+static void setup_tiles(void)
+{
+    unsigned int t;
+    unsigned char l, r;
+
+    for (t = 0; t < 256; ++t) {
+        switch (t) {
+        case TILE_GRASS:    l = G_GRASS_L;    r = G_GRASS_R;    break;
+        case TILE_WALL:     l = G_WALL_L;     r = G_WALL_R;     break;
+        case TILE_SWAMP:    l = G_SWAMP_L;    r = G_SWAMP_R;    break;
+        case TILE_FOREST:   l = G_FOREST_L;   r = G_FOREST_R;   break;
+        case TILE_MOUNTAIN: l = G_MOUNTAIN_L; r = G_MOUNTAIN_R; break;
+        case TILE_MOONGATE: l = G_MOONGATE_L; r = G_MOONGATE_R; break;
+        case TILE_SHRINE:   l = G_SHRINE_L;   r = G_SHRINE_R;   break;
+        case TILE_ALTAR:    l = G_ALTAR_L;    r = G_ALTAR_R;    break;
+        case 0xFF:          l = r = 0;                          break;     /* outside the map */
+        default:
+            if (t >= TILE_HOME && t < TILE_HOME + 4) {
+                l = G_HOME_L;
+                r = G_HOME_R;
+            } else
+                l = r = G_UNKNOWN;
+        }
+        plat_tl[t] = l;
+        plat_tr[t] = r;
     }
-    p[0] = l;
-    p[1] = r;
 }
 
 /* ---- input ---- */

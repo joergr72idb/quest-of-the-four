@@ -77,6 +77,12 @@ void plat_game_screen(void);        /* clear it for the game */
 void plat_text(unsigned char row, unsigned char col, const char *s, unsigned char width);
                                     /* s, then blanks up to width characters */
 void plat_divider(unsigned char row);
+/* Optional, in platform.h: a fast way for the cells without a figure (nearly all of them when
+   the map scrolls), where a function call per cell is too slow (cc65: 1 ms per call on the
+   Atari). PLAT_ROW(row) is used once per viewport row, then PLAT_TILE(x, tile, flags) per cell
+   of it, with the same meaning as plat_cell(row, x, tile, K_NONE, 0, flags). Without them the
+   core calls plat_cell. */
+
 void plat_cell(unsigned char row, unsigned char x, unsigned char tile,
                unsigned char kind, unsigned char id, unsigned char flags);
                                     /* map cell x (0-19) of a viewport row: screen columns 2x, 2x+1.

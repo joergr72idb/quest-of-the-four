@@ -18,6 +18,22 @@
 #include "quest_platform.h"
 #include "tiles.h"
 
+/* the palette and glyph colours in use: the STE (and TT, Falcon) has 16 levels per channel, the ST 8 */
+static const struct glyph *glyphs = st_glyphs;
+static const unsigned short *palette = st_palette;
+
+/* the machine from the cookie jar (_MCH: high word 0 ST, 1 STE, 2 TT, 3 Falcon); old TOS has none.
+   Called in supervisor mode. */
+static int has_ste_palette(void)
+{
+    const long *jar = *(const long **)0x5A0;
+
+    for (; jar && jar[0]; jar += 2)
+        if (jar[0] == 0x5F4D4348L)                  /* '_MCH' */
+            return (jar[1] >> 16) >= 1;
+    return 0;
+}
+
 #define COLS 40
 #define ROWS 25
 #define INK  15                 /* white */
@@ -152,7 +168,11 @@ unsigned char plat_init(void)
         old_rez = Getrez();
         Setscreen((void *)-1, (void *)-1, 0);
     }
-    Setpalette((void *)st_palette);
+    if (has_ste_palette()) {
+        glyphs = ste_glyphs;
+        palette = ste_palette;
+    }
+    Setpalette((void *)palette);
     Cursconf(0, 0);                             /* TOS's blinking text cursor off: it inverts pixels */
     screen = Logbase();
     find_font();

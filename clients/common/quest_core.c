@@ -71,8 +71,11 @@ static unsigned char nfig;                     /* figures from the last FIGURES 
 static char msg_last[41];                      /* the message in row 23, moves up to row 22 */
 
 /* what each viewport cell shows now, so only changed cells are drawn again (that keeps the
-   slow screens fast: the CPC draws through the firmware). 0xFFFF = draw it in any case. */
-static unsigned int shown[VIEW_H][VIEW_W];
+   slow screens fast: the CPC draws through the firmware): the tile, and a figure byte (no
+   figure: 0 or CELL_OWN on our home floor; a figure: kind << 4 | player number - 1 << 2 | flags).
+   Bytes, row after row: the loop in draw() walks them with pointers, which the 6502 compilers
+   do far faster than a two-dimensional array of ints. 0xFF = draw it in any case. */
+static unsigned char shown_t[VIEW_H * VIEW_W], shown_f[VIEW_H * VIEW_W];
 
 /* ---- characters on the wire ----------------------------------------------------------------- */
 
@@ -117,10 +120,18 @@ static unsigned char quiet_ticks;       /* TICK frames since our last line */
 static uint16_t pending;                /* bytes still waiting in the network device after a read */
 static unsigned char ping_ticks;        /* PING after this many: 5 s in ticks (from START) */
 
+#ifdef QUEST_PROFILE
+/* make PROFILE=1: once a second the right end of the divider line shows
+   P passes of the game loop (= joystick reads per second), M the longest pass in frames,
+   D frames for the last tick's redraw, N frames spent in network calls during that second */
+static unsigned int pf_t0, pf_prev, pf_net, pf_draw;
+static unsigned char pf_pass, pf_long;
+#endif
+
 /* Fetches what has arrived: ask how many bytes wait, then read them without blocking.
    0 = nothing new, 1 = bytes in rx. Sets `lost` when the connection is gone or the server has
    been silent too long - it sends a TICK every tick, so silence means trouble. */
-static unsigned char fill(void)
+static unsigned char fill_(void)
 {
     static uint16_t waiting;
     static uint8_t connected, err;
@@ -157,6 +168,19 @@ static unsigned char fill(void)
     return 1;
 }
 
+#ifdef QUEST_PROFILE
+static unsigned char fill(void)
+{
+    unsigned int t = plat_clock();
+    unsigned char r = fill_();
+
+    pf_net += plat_clock() - t;
+    return r;
+}
+#else
+#define fill fill_
+#endif
+
 /* one byte, waiting for it; -1 = connection gone. Only used in the handshake; in the game loop
    the frame parser must not wait (see play()). */
 static int get_byte(void)
@@ -190,6 +214,9 @@ static signed char get_line(char *buf, unsigned char max)
 /* one text line to the server, ended with CR LF. Remembers the time for PING. */
 static void send_line(const char *s)
 {
+#ifdef QUEST_PROFILE
+    unsigned int t = plat_clock();
+#endif
     static char out[64];
     unsigned char n = 0;
 
@@ -202,6 +229,9 @@ static void send_line(const char *s)
     network_write(spec, out, n + 2);
     last_tx = plat_clock();
     quiet_ticks = 0;
+#ifdef QUEST_PROFILE
+    pf_net += last_tx - t;
+#endif
 }
 
 /* ---- the screen ------------------------------------------------------------------------------ */
@@ -224,7 +254,8 @@ static void message(const char *s)
 
 static void forget_screen(void)
 {
-    memset(shown, 0xFF, sizeof shown);
+    memset(shown_t, 0xFF, sizeof shown_t);
+    memset(shown_f, 0xFF, sizeof shown_f);
     msg_last[0] = 0;
 }
 
@@ -232,10 +263,11 @@ static void forget_screen(void)
    only after TICK is the picture of a tick complete. */
 static void draw(void)
 {
-    static unsigned char ctile[VIEW_W], ckind[VIEW_W], cid[VIEW_W], cflags[VIEW_W];
+    static unsigned char ckind[VIEW_W], cid[VIEW_W], cfig[VIEW_W];
     static unsigned char px, py;                        /* kept while the hero is fallen */
-    unsigned char ox, oy, vx, vy, y, i, x, t, core_x = 255, core_y = 255;
-    unsigned int key;
+    unsigned char ox, oy, vx, vy, y, i, t, k, f, inside, lim, home, core_x = 255, core_y = 255;
+    register const unsigned char *row;                  /* cc65: in zero page */
+    register unsigned char *st, *sf;
 
     /* where are we? Our figure has id == our player number. A fallen hero is missing from
        FIGURES until the respawn; then the viewport stays where it was. */
@@ -259,25 +291,22 @@ static void draw(void)
     if (mh > VIEW_H && oy > mh - VIEW_H) oy = mh - VIEW_H;
     if (mh <= VIEW_H) oy = 0;
 
-    for (vy = 0; vy < VIEW_H; ++vy) {
+    /* This loop runs for all 340 cells on every tick, even when nothing moves: on a 6502 at
+       1-2 MHz every operation in it counts (it took 400 ms on the Atari, more than a tick). So:
+       one multiplication per frame, pointers instead of indexes, bytes instead of ints, and the
+       cells without a figure (nearly all) take the short way. */
+    home = TILE_HOME + me - 1;
+    inside = mw > ox ? mw - ox : 0;                     /* map cells in a row (a small map) */
+    if (inside > VIEW_W)
+        inside = VIEW_W;
+    row = map + (unsigned int)oy * mw + ox;
+    st = shown_t;
+    sf = shown_f;
+    for (vy = 0; vy < VIEW_H; ++vy, row += mw, st += VIEW_W, sf += VIEW_W) {
         y = oy + vy;
-        /* the tiles of this row */
-        for (vx = 0; vx < VIEW_W; ++vx) {
-            x = ox + vx;
-            if (y >= mh || x >= mw)
-                t = 0xFF;                               /* outside a small map */
-            else {
-                t = map[y * mw + x];
-                if (t > TILE_HOME + 3)
-                    t = TILE_UNKNOWN;                   /* a tile we don't know (docs: '?') */
-            }
-            ctile[vx] = t;
-            ckind[vx] = K_NONE;
-            cid[vx] = 0;
-            cflags[vx] = t == TILE_HOME + me - 1 ? CELL_OWN : 0;
-        }
         /* figures over the map. The core first, so a carrier stands on top of it (a carried
            core has the same position as its carrier, decision 18) */
+        memset(ckind, K_NONE, VIEW_W);
         if (y < mh)
             for (i = 0; i < nfig; ++i) {
                 if (fig_y[i] != y || fig_x[i] < ox || fig_x[i] >= ox + VIEW_W)
@@ -285,19 +314,42 @@ static void draw(void)
                 vx = fig_x[i] - ox;
                 if (fig_kind[i] == K_CORE && ckind[vx] != K_NONE)
                     continue;                           /* someone stands on it: they carry it */
-                ckind[vx] = fig_kind[i];
+                k = fig_kind[i];
+                ckind[vx] = k;
                 /* the number matters only for players (1-4): shown next to the hero */
-                cid[vx] = fig_kind[i] == K_PLAYER || fig_kind[i] == K_AWAY || fig_kind[i] == K_BOUNTY ? fig_id[i] : 0;
-                cflags[vx] = (fig_id[i] == me ? CELL_OWN : 0) |
-                             (fig_x[i] == core_x && fig_y[i] == core_y && fig_kind[i] != K_CORE ? CELL_CORE : 0);
+                cid[vx] = k == K_PLAYER || k == K_AWAY || k == K_BOUNTY ? fig_id[i] : 0;
+                cfig[vx] = (fig_id[i] == me ? CELL_OWN : 0) |
+                           (fig_x[i] == core_x && fig_y[i] == core_y && k != K_CORE ? CELL_CORE : 0);
             }
         /* draw only what changed since the last tick */
+#ifdef PLAT_TILE
+        PLAT_ROW(vy);
+#endif
+        lim = y < mh ? inside : 0;                      /* map cells in this row */
         for (vx = 0; vx < VIEW_W; ++vx) {
-            /* tile 8 bits, kind 4, player number 2 (1-4 as 0-3), flags 2 */
-            key = ((unsigned int)ctile[vx] << 8) | (ckind[vx] << 4) | (((cid[vx] - 1) & 3) << 2) | cflags[vx];
-            if (shown[vy][vx] != key) {
-                shown[vy][vx] = key;
-                plat_cell(vy, vx, ctile[vx], ckind[vx], cid[vx], cflags[vx]);
+            if (vx >= lim)
+                t = 0xFF;                               /* outside a small map */
+            else if ((t = row[vx]) > TILE_HOME + 3)
+                t = TILE_UNKNOWN;                       /* a tile we don't know (docs: '?') */
+            k = ckind[vx];
+            if (k == K_NONE) {
+                f = t == home ? CELL_OWN : 0;
+                if (st[vx] != t || sf[vx] != f) {
+                    st[vx] = t;
+                    sf[vx] = f;
+#ifdef PLAT_TILE
+                    PLAT_TILE(vx, t, f);
+#else
+                    plat_cell(vy, vx, t, K_NONE, 0, f);
+#endif
+                }
+            } else {
+                f = (k << 4) | (((cid[vx] - 1) & 3) << 2) | cfig[vx];
+                if (st[vx] != t || sf[vx] != f) {
+                    st[vx] = t;
+                    sf[vx] = f;
+                    plat_cell(vy, vx, t, k, cid[vx], cfig[vx]);
+                }
             }
         }
     }
@@ -338,7 +390,28 @@ static unsigned char play(void)
     plat_game_screen();
     plat_divider(21);
     forget_screen();
+#ifdef QUEST_PROFILE
+    pf_t0 = pf_prev = plat_clock();
+#endif
     for (;;) {
+#ifdef QUEST_PROFILE
+        {
+            unsigned int t = plat_clock();
+
+            if (t - pf_prev > pf_long)
+                pf_long = t - pf_prev > 255 ? 255 : t - pf_prev;
+            pf_prev = t;
+            ++pf_pass;
+            if (t - pf_t0 >= PLAT_HZ) {
+                sprintf(text, "P%2u M%2u D%2u N%2u", pf_pass, pf_long, pf_draw, pf_net);
+                plat_text(21, 25, text, 15);
+                pf_t0 = plat_clock();   /* the line itself is not counted */
+                pf_pass = pf_long = 0;
+                pf_net = 0;
+                pf_prev = pf_t0;
+            }
+        }
+#endif
         /* input: keys */
         k = plat_key();
         if (k == QK_QUIT) {
@@ -445,7 +518,16 @@ static unsigned char play(void)
                    is drawn, and the client catches up within one or two ticks. */
                 if (rxpos < rxlen || pending)
                     continue;
+#ifdef QUEST_PROFILE
+#ifdef PF_FULL
+                forget_screen();        /* test: every cell drawn again, the load of a scroll */
+#endif
+                pf_draw = plat_clock();
                 draw();
+                pf_draw = plat_clock() - pf_draw;
+#else
+                draw();
+#endif
                 break;                  /* back to the input once per tick */
             } else if (ftype == T_TEXT) {
                 message("SERVER ENDED THE MATCH");

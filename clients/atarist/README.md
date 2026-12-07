@@ -10,10 +10,12 @@ over the ST's **serial port** (RS-232, 19200 baud 8N1, no handshake) to `tools/s
 which makes the TCP connection to the server. The bytes on the cable are small frames (open, data,
 close - see `fujinet-network.h`). Later the same calls can use STinG instead; the core does not change.
 
-**Screen:** 40x25 cells of 8x8 pixels in 16 colours. The theme's tiles get their own colours
-(`tools/tiles2st.py` makes the palette and the glyphs from `tiles.txt` and `theme.json`; the ST has
-8 levels per channel, so close colours are merged, and a tile's ink always differs from its
-background). Text uses the system's 8x8 font.
+**Screen:** 40x25 cells of 8x8 pixels in 16 colours. The theme's tiles get their own colours:
+`tools/tiles2st.py` makes the palettes and the glyphs from `tiles.txt` and `theme.json`. It searches
+the 10 free palette slots for the smallest visible error (CIELAB, weighted by screen area), keeping
+each tile's contrast between ink and background. There are two palettes: the ST has 8 levels per
+channel, the STE (TT, Falcon) 16; the client picks one from the `_MCH` cookie. Text uses the
+system's 8x8 font.
 
 **Input:** joystick in the joystick port (the IKBD's joystick reports), fire = pact answers and
 radio messages like on the other clients; the keyboard's arrow keys walk one step per press;
@@ -28,6 +30,9 @@ make                                            # build/QUEST.TOS for 127.0.0.1:
 make run                                        # the bridge + Hatari in a window, QUEST.TOS starts by itself
 make shot SECONDS=25 KEYS='80 80 77'            # no window: screenshot -> build/shot.png (keys = ST scan codes)
 ```
+
+An STE: `make run MACHINE=ste TOS=.../etos256uk.img` (Hatari runs an STE only with a TOS that
+reports 1.06 or newer; the kit's 192 KB EmuTOS reports 1.04).
 
 In `make run` the cursor keys and right Ctrl are the joystick (Hatari `--joystick 1`).
 `echo "hatari-shortcut screenshot" > build/hatari.fifo` saves a picture of the running window.

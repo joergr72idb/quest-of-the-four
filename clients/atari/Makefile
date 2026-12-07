@@ -8,6 +8,11 @@
 #   make run                          the kit's FujiNet-PC boots quest.xex, atari800 (joystick = cursor keys + Space)
 #   make shot KEYS='wait 500; joy right 50'   headless run in the kit, last frame -> build/shot.png
 #   make run NETSIO_PORT=9996 WEB_PORT=8002   other ports (default 9997/8000, as in the kit)
+#   make PROFILE=1                    measuring build: loop passes, longest pass, redraw and network
+#                                     time in frames, once a second at the right of the divider line
+#   make PROFILE=1 OPT='-Oirs -DPF_FULL'   the same, every cell drawn again each tick (the load of
+#                                     a scrolling step)
+#   OPT=...                           cc65's optimisation (default -Oirs)
 #   make config                       the kit's FujiNet-PC back to its CONFIG menu at boot
 #
 # Start the server first: python3 server/quest_server.py (from the root of this repository).
@@ -34,16 +39,19 @@ TILES   := ../../themes/$(THEME)/tiles.txt
 
 # -t atari, not atarixl: fujinet-lib calls the OS SIO vector, which the atarixl runtime switches out
 SRC     := ../common/quest_core.c platform.c
+PROFILE ?= 0
+OPT     ?= -Oirs
 
-CFLAGS  := -t atari -O -I $(FNLIB) -I build -I . -I ../common \
-           -DSERVER_HOST='"$(SERVER)"' -DSERVER_PORT='"$(PORT)"' -DPLAYER_NAME='"$(NAME)"'
+CFLAGS  := -t atari $(OPT) -I $(FNLIB) -I build -I . -I ../common \
+           -DSERVER_HOST='"$(SERVER)"' -DSERVER_PORT='"$(PORT)"' -DPLAYER_NAME='"$(NAME)"' \
+           $(if $(filter 1,$(PROFILE)),-DQUEST_PROFILE)
 
 .PHONY: all run shot config clean
 
 all: quest.xex
 
 # the default server is compiled in: when it changes, delete the old binary
-SERVER_ID := $(SERVER) $(PORT) $(NAME) $(THEME)
+SERVER_ID := $(SERVER) $(PORT) $(NAME) $(THEME) $(PROFILE)
 ifneq ($(shell cat build/server.txt 2>/dev/null),$(SERVER_ID))
 $(shell mkdir -p build && echo "$(SERVER_ID)" > build/server.txt && rm -f quest.xex)
 endif
