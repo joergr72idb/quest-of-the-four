@@ -14,8 +14,10 @@ Status: playable prototype (2026-11-28). Server with rules v2 (everything from t
 | ![Atari XL](docs/screenshots/atari.png) | ![C64](docs/screenshots/c64.png) |
 | **Apple IIe + FujiNet** | **Schneider/Amstrad CPC + M4** |
 | ![Apple IIe](docs/screenshots/apple2.png) | ![CPC](docs/screenshots/cpc.png) |
+| **Atari ST (serial bridge)** | |
+| ![Atari ST](docs/screenshots/atarist.png) | |
 
-All four in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
+All five in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
 
 ![Cloth map](docs/screenshots/map-cloth.png)
 
