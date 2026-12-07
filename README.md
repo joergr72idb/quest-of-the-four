@@ -1,8 +1,8 @@
 # Quest of the Four
 
-A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe; QL, PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
+A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST; QL, PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
-Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06), Python bots, two browser screens.
+Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06) and the Atari ST (2026-12-07, Hatari, over a serial bridge: [`clients/atarist`](clients/atarist/README.md)), Python bots, two browser screens.
 
 **On real hardware:** an Atari 800XL with FujiNet, the client loaded from a TNFS server in the LAN, and a Schneider CPC 6128 with an M4 board (the client uploaded through the M4's web interface), both playing against the server on another computer:
 
