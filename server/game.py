@@ -319,6 +319,13 @@ class Game:
         return self.theme["messages"][key].format(**kw)
 
     def house(self, slot):
+        # a guest machine (no house of its own, see HOUSE_OF) sits in a free seat under its own name:
+        # theme "guests", e.g. a QL in Amstrad's seat is house SINCLAIR while it plays there
+        p = self.players.get(slot)
+        if p is not None:
+            guest = self.theme.get("guests", {}).get(p.platform.upper())
+            if guest:
+                return guest
         return self.theme["houses"][slot - 1]
 
     def note(self, text):

@@ -1,8 +1,8 @@
 # Quest of the Four
 
-A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST; QL, PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
+A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
-Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06) and the Atari ST (2026-12-07, Hatari, over a serial bridge: [`clients/atarist`](clients/atarist/README.md)), Python bots, two browser screens.
+Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06) the Atari ST (2026-12-07, Hatari, over a serial bridge: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1: [`clients/dos`](clients/dos/README.md)) and the Sinclair QL (2026-12-05, sQLux, FujiNet for the QL in development: [`clients/ql`](clients/ql/README.md)), Python bots, two browser screens.
 
 **On real hardware:** an Atari 800XL with FujiNet, the client loaded from a TNFS server in the LAN, and a Schneider CPC 6128 with an M4 board (the client uploaded through the M4's web interface), both playing against the server on another computer:
 
@@ -14,10 +14,12 @@ Status: playable prototype (2026-11-28). Server with rules v2 (everything from t
 | ![Atari XL](docs/screenshots/atari.png) | ![C64](docs/screenshots/c64.png) |
 | **Apple IIe + FujiNet** | **Schneider/Amstrad CPC + M4** |
 | ![Apple IIe](docs/screenshots/apple2.png) | ![CPC](docs/screenshots/cpc.png) |
-| **Atari ST (serial bridge)** | |
-| ![Atari ST](docs/screenshots/atarist.png) | |
+| **Atari ST (serial bridge)** | **IBM PC/AT, CGA** |
+| ![Atari ST](docs/screenshots/atarist.png) | ![IBM PC/AT](docs/screenshots/dos.png) |
+| **Sinclair QL** | |
+| ![Sinclair QL](docs/screenshots/ql.png) | |
 
-All five in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
+All seven in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari, 86Box, sQLux) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
 
 ![Cloth map](docs/screenshots/map-cloth.png)
 
@@ -91,7 +93,7 @@ git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git
 git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb/fujinet-network-cpc.git main --squash
 ```
 
-There are no kits yet for the QL, PDP-11 and CP/M.
+The DOS and QL clients use kits that are private for now ([development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet), plus [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) for the QL), so they cannot be built by others yet; their READMEs list what else is still missing. They are guests in the server: a PC or QL takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
 
 ## Thank you
 

@@ -8,6 +8,11 @@
     "APPLE",
     "AMSTRAD"
   ],
+  "guests": {
+    "QL": "SINCLAIR",
+    "ATARIST": "ATARI ST",
+    "PC": "IBM PC"
+  },
   "house_colours": [
     "#e63c3c",
     "#4678f0",
