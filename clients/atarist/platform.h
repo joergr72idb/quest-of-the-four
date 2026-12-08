@@ -4,7 +4,9 @@
  * ../common/quest_core.c, the interface ../common/quest_platform.h.
  */
 #define PLAT_ID     "ATARIST"
+#ifndef PLAT_TITLE              /* another network part sets its own (fujinet-st: FUJINET) */
 #define PLAT_TITLE  "ATARI ST (SERIAL BRIDGE)"
+#endif
 #define PLAT_HZ     50          /* the 200 Hz system timer / 4 */
 
 #ifndef SERVER_HOST
