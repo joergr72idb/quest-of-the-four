@@ -1,6 +1,6 @@
 # Quest of the Four
 
-A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
+A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL, ZX Spectrum; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
 Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06) the Atari ST (2026-12-07, Hatari, over a serial bridge: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1: [`clients/dos`](clients/dos/README.md)) the Sinclair QL (2026-12-05, sQLux, FujiNet for the QL in development: [`clients/ql`](clients/ql/README.md)) and the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)), Python bots, two browser screens.
 
@@ -16,10 +16,10 @@ Status: playable prototype (2026-11-28). Server with rules v2 (everything from t
 | ![Apple IIe](docs/screenshots/apple2.png) | ![CPC](docs/screenshots/cpc.png) |
 | **Atari ST (serial bridge)** | **IBM PC/AT, CGA** |
 | ![Atari ST](docs/screenshots/atarist.png) | ![IBM PC/AT](docs/screenshots/dos.png) |
-| **Sinclair QL** | |
-| ![Sinclair QL](docs/screenshots/ql.png) | |
+| **Sinclair QL** | **ZX Spectrum 48K + Spectranet** |
+| ![Sinclair QL](docs/screenshots/ql.png) | ![ZX Spectrum](docs/screenshots/zx.png) |
 
-All seven in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari, 86Box, sQLux) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
+All eight in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari, 86Box, sQLux, Fuse) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
 
 ![Cloth map](docs/screenshots/map-cloth.png)
 
@@ -84,6 +84,20 @@ The clients are built with our own development kits. They are in the repo as `gi
 
 On the CPC, the same network API as fujinet-lib comes from `lib/fujinet-network-cpc/` (subtree of [fujinet-network-cpc](https://github.com/joergr72idb/fujinet-network-cpc)), so the clients can share their network code.
 
+### The ZX Spectrum: FujiNet's calls on the Spectranet
+
+There is no FujiNet for the Spectrum, but there is the [Spectranet](https://github.com/spectrumero/spectranet): an Ethernet board with a W5100 chip and BSD-style sockets in its ROM. The ZX client uses it through **[fujinet-network-zx](https://github.com/joergr72idb/fujinet-network-zx)**, a small layer that offers fujinet-lib's network calls on top of the Spectranet's sockets, the way fujinet-network-cpc does on the CPC's M4:
+
+| fujinet-lib call | on the Spectranet |
+|---|---|
+| `network_open("N1:TCP://host:port/", ...)` | `gethostbyname` + `socket` + `connect` (units N1-N4) |
+| `network_open("N1:TCP://:port/", ...)` | `bind` + `listen`; `network_accept` and `network_status` for clients that come in |
+| `network_read_nb`, `network_status` | `poll_fd` + `recv` into a buffer per unit |
+| `network_write` | `send`, with fujinet-lib's line-ending translation |
+| `network_close` | `sockclose` |
+
+So `common/quest_core.c` is the same code on the Spectrum as on the FujiNet machines; only `clients/zx/platform.c` (screen, keys, clock) is the Spectrum's own. HTTP and JSON are not in the layer (Quest does not need them). The layer passes the same TCP tests as fujinet-network-cpc in Fuse. Finding why it did not at first turned up two bugs in Fuse's Spectranet emulation, which the ZX kit patches.
+
 How to set up a kit is in its README. All kits run on Linux and macOS, and `make shot` works headless.
 
 When a kit changes, it is maintained in its own repo and pulled in here:
@@ -93,7 +107,7 @@ git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git
 git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb/fujinet-network-cpc.git main --squash
 ```
 
-The DOS and QL clients use kits that are private for now ([development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet), plus [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) for the QL), so they cannot be built by others yet; their READMEs list what else is still missing. They are guests in the server: a PC or QL takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
+The DOS, QL and ZX clients use kits that are private for now ([development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) plus [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) for the QL, [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) plus [fujinet-network-zx](https://github.com/joergr72idb/fujinet-network-zx) for the Spectrum), so they cannot be built by others yet; their READMEs list what else is still missing. They are guests in the server: a PC, QL or Spectrum takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
 
 ## Thank you
 
@@ -109,23 +123,28 @@ you to all of you!
   [for the Apple II](https://github.com/FujiNetWIFI/fujinet-go-apple2-desktop): emulator and
   FujiNet in one, for the players at home
 - [M4 board](https://github.com/M4Duke/M4examples) by Duke: the CPC's network card
+- [Spectranet](https://github.com/spectrumero/spectranet) by Dylan Smith: the Spectrum's network
+  card, its ROM and its socket library
 
 **Compilers and tools**
 - [cc65](https://github.com/cc65/cc65): the C compiler for the Atari, C64 and Apple II clients
 - [SDCC](https://sdcc.sourceforge.net/): the C compiler for the CPC client
 - [cadius](https://github.com/mach-kernel/cadius): the Apple II ProDOS disk
 - [iDSK](https://github.com/cpcsdk/idsk): the CPC disk
+- [z88dk](https://github.com/z88dk/z88dk): the C compiler for the ZX Spectrum client
 
 **Emulators**
 - [atari800](https://github.com/atari800/atari800): the Atari XL/XE
 - [VICE](https://vice-emu.sourceforge.io/) and its FujiNet build [vice-fn](https://github.com/dillera/vice-fn): the C64
 - [AppleWin](https://github.com/AppleWin/AppleWin), with FujiNet in [FujiNetWIFI/AppleWin](https://github.com/FujiNetWIFI/AppleWin): the Apple II
 - [CPCSyntaxError](https://github.com/WacKEDmaN/CPCSyntaxError): the CPC with the M4
+- [Fuse](https://fuse-emulator.sourceforge.net/): the ZX Spectrum with the Spectranet
 
 **My own groundwork**
 - [retro-game-battle](https://github.com/joergr72idb/retro-game-battle) and
   [retro-tron-battle](https://github.com/joergr72idb/retro-tron-battle): where the protocol ideas come from
 - [fujinet-network-cpc](https://github.com/joergr72idb/fujinet-network-cpc): fujinet-lib's calls on the CPC + M4
+- [fujinet-network-zx](https://github.com/joergr72idb/fujinet-network-zx): fujinet-lib's calls on the ZX Spectrum + Spectranet
 - the four development kits: [Atari XL](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet),
   [C64](https://github.com/joergr72idb/development-kit-c64-and-fujinet),
   [Apple II](https://github.com/joergr72idb/development-kit-apple2-and-fujinet) and
