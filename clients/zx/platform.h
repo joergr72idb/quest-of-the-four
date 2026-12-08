@@ -1,7 +1,7 @@
 /* Quest of the Four - ZX Spectrum 48K client (Spectranet): the platform part.
- * The network calls are the same as on the FujiNet machines: fujinet-network-zx provides
+ * The network calls are the same as on the FujiNet machines: fujinet-network-zx-spectrum provides
  * fujinet-lib's network functions on the Spectranet. Built with z88dk (sccz80), the ZX Spectrum
- * kit and fujinet-network-zx, see Makefile. The shared part is ../common/quest_core.c, the
+ * kit and fujinet-network-zx-spectrum, see Makefile. The shared part is ../common/quest_core.c, the
  * interface ../common/quest_platform.h.
  */
 #define PLAT_ID     "ZX"

@@ -86,7 +86,7 @@ On the CPC, the same network API as fujinet-lib comes from `lib/fujinet-network-
 
 ### The ZX Spectrum: FujiNet's calls on the Spectranet
 
-There is no FujiNet for the Spectrum, but there is the [Spectranet](https://github.com/spectrumero/spectranet): an Ethernet board with a W5100 chip and BSD-style sockets in its ROM. The ZX client uses it through **[fujinet-network-zx](https://github.com/joergr72idb/fujinet-network-zx)**, a small layer that offers fujinet-lib's network calls on top of the Spectranet's sockets, the way fujinet-network-cpc does on the CPC's M4:
+There is no FujiNet for the Spectrum, but there is the [Spectranet](https://github.com/spectrumero/spectranet): an Ethernet board with a W5100 chip and BSD-style sockets in its ROM. The ZX client uses it through **[fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum)**, a small layer that offers fujinet-lib's network calls on top of the Spectranet's sockets, the way fujinet-network-cpc does on the CPC's M4:
 
 | fujinet-lib call | on the Spectranet |
 |---|---|
@@ -107,7 +107,7 @@ git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git
 git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb/fujinet-network-cpc.git main --squash
 ```
 
-The DOS, QL and ZX clients use kits that are private for now ([development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) plus [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) for the QL, [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) plus [fujinet-network-zx](https://github.com/joergr72idb/fujinet-network-zx) for the Spectrum), so they cannot be built by others yet; their READMEs list what else is still missing. They are guests in the server: a PC, QL or Spectrum takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
+The DOS, QL and ZX clients use kits that are private for now ([development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) plus [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) for the QL, [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) plus [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum) for the Spectrum), so they cannot be built by others yet; their READMEs list what else is still missing. They are guests in the server: a PC, QL or Spectrum takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
 
 ## Thank you
 
@@ -144,7 +144,7 @@ you to all of you!
 - [retro-game-battle](https://github.com/joergr72idb/retro-game-battle) and
   [retro-tron-battle](https://github.com/joergr72idb/retro-tron-battle): where the protocol ideas come from
 - [fujinet-network-cpc](https://github.com/joergr72idb/fujinet-network-cpc): fujinet-lib's calls on the CPC + M4
-- [fujinet-network-zx](https://github.com/joergr72idb/fujinet-network-zx): fujinet-lib's calls on the ZX Spectrum + Spectranet
+- [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum): fujinet-lib's calls on the ZX Spectrum + Spectranet
 - the four development kits: [Atari XL](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet),
   [C64](https://github.com/joergr72idb/development-kit-c64-and-fujinet),
   [Apple II](https://github.com/joergr72idb/development-kit-apple2-and-fujinet) and

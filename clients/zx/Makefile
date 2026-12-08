@@ -1,6 +1,6 @@
 # Quest of the Four - ZX Spectrum 48K client (Spectranet), C with z88dk (sccz80), built with the
 # ZX Spectrum kit (development-kit-zx-spectrum-and-spectranet: z88dk, the Spectranet libraries,
-# Fuse) and fujinet-network-zx (fujinet-lib's network calls on the Spectranet), both next to this
+# Fuse) and fujinet-network-zx-spectrum (fujinet-lib's network calls on the Spectranet), both next to this
 # repo or under devkits/ and lib/.
 #
 #   make                              quest.tap for the server 127.0.0.1:6540, the same computer
@@ -13,7 +13,7 @@
 
 KIT     := development-kit-zx-spectrum-and-spectranet
 DEV     ?= $(abspath $(if $(wildcard ../../devkits/$(KIT)/opt),../../devkits/$(KIT),../../../$(KIT)))
-FNZX    ?= $(abspath $(if $(wildcard ../../lib/fujinet-network-zx/src),../../lib/fujinet-network-zx,../../../fujinet-network-zx))
+FNZX    ?= $(abspath $(if $(wildcard ../../lib/fujinet-network-zx-spectrum/src),../../lib/fujinet-network-zx-spectrum,../../../fujinet-network-zx-spectrum))
 export PATH := $(DEV)/opt/z88dk/bin:$(PATH)
 export ZCCCFG := $(DEV)/opt/z88dk/lib/config/
 
