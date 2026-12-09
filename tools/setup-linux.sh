@@ -41,7 +41,7 @@ step() { echo "==> $1 (log: build/logs/$2.log)"; }
 
 clone() {  # clone <github repo> <dir> <ref>
     [ -d "$SRC/$2" ] || git clone -q "https://github.com/$1.git" "$SRC/$2"
-    git -C "$SRC/$2" fetch -q --tags
+    git -C "$SRC/$2" fetch -q --tags --force
     git -C "$SRC/$2" checkout -q "$3"
     [ "$3" != master ] || git -C "$SRC/$2" pull -q
 }
@@ -91,7 +91,7 @@ build_fngo() {
     step "FujiNet Go Apple II" fngo
     [ -d "$SRC/fujinet-go-apple2-desktop" ] || \
         git clone -q https://github.com/FujiNetWIFI/fujinet-go-apple2-desktop.git "$SRC/fujinet-go-apple2-desktop"
-    git -C "$SRC/fujinet-go-apple2-desktop" fetch -q --tags
+    git -C "$SRC/fujinet-go-apple2-desktop" fetch -q --tags --force
     git -C "$SRC/fujinet-go-apple2-desktop" checkout -q "$FNGO_TAG"
     ( cd "$SRC/fujinet-go-apple2-desktop" && cmake -B "$K/build/fngo" -G Ninja -DFRONTEND=gnome \
         -DCMAKE_BUILD_TYPE=Release && cmake --build "$K/build/fngo" ) >"$LOG/fngo.log" 2>&1

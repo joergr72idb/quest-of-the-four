@@ -25,3 +25,13 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - samples/demo (2026-11-17): ProDOS boot disk build/demo.po (contains ProDOS: build/ only, never commit).
   60 fps checked by its frame counter (_fx_mask + 885). Mixed-mode text gets colour fringes in this emulator:
   inverse text is unreadable there. `$C019` bit 7 = 0 during the vertical blank (//e) works in the emulator.
+- **MCP (2026-12-09):** tools/a2_mcp.py (stdio, stdlib only, `.mcp.json` name `apple2`) talks to tools/a2ctl.c
+  (`make mcp`, socket build/mcp/a2.sock): FujiNet Go's session with its debugger engine (core/include/apple2debug.h)
+  attached all the time - the machine still runs at 60 fps then. Most tools are console commands
+  (apple2debug_command: break/bpr/bpw with conditions, over/out, trace, labels from cc65's .lbl, bank prefixes).
+  A stepping console command needs the machine stopped ("the machine is running (stop first)").
+  `boot NAME` = session stop + fnconfig.ini (like a2shot) + start: the attached engine stops the new machine at
+  its first instruction. Keys play in their own thread by the frame counter, so they wait while stopped.
+  A key script splits on ';' - a typed ';' is `key SEMICOLON`. a2ctl waits up to 5 s for the ports (a just
+  closed a2ctl's FujiNet still holds them). Text dump: ALTCHAR on = $40-$5F MouseText ('-'), $60-$7F inverse
+  lower case (the switch from apple2debug_io_state).

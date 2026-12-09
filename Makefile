@@ -10,6 +10,10 @@
 #                                   types KEYS, after FRAMES frames (default 900 = 15 s) the screen ->
 #                                   build/shot.png, the text screen -> build/shot.txt, FujiNet's log ->
 #                                   build/shot.fujinet.log, the sound -> build/shot.wav. Without DISK it stays in CONFIG.
+#   make mcp [DISK=disk.po] [MCP_HIDDEN=1]
+#                                   the machine for an AI agent: tools/a2_mcp.py (.mcp.json) drives and debugs
+#                                   it through tools/a2ctl (FujiNet Go's debugger on build/mcp/a2.sock); boots
+#                                   DISK (default build/demo.po) with labels from NAME.lbl next to it
 #
 # In CONFIG: host SD -> the image -> slot 1 -> ESC boots it.
 # Ports: 1985 (emulator <-> FujiNet, SmartPort over SLIP) and 64001 (FujiNet web UI), 127.0.0.1 only.
@@ -20,7 +24,7 @@ APP     := $(if $(filter Darwin,$(shell uname -s)),$(DEV)/opt/fngo/FujiNet Go Ap
 XDG_ENV := XDG_CONFIG_HOME=$(DEV)/build/xdg-config XDG_DATA_HOME=$(DEV)/build/xdg-data
 SD      := $(DEV)/build/xdg-data/fujinet-go-apple2/fujinet/SD
 
-.PHONY: all run shot clean
+.PHONY: all run shot mcp clean
 
 # ---- the demo sample: a ProDOS boot disk that starts DEMO.SYSTEM by itself (build/demo.po)
 CL65    := $(DEV)/opt/cc65/bin/cl65
@@ -35,7 +39,7 @@ all: build/demo.po
 
 build/DEMO.SYSTEM: samples/demo.c samples/demo_fx.s
 	mkdir -p build
-	$(CL65) -t apple2enh -O -I $(FNLIB) -C apple2enh-system.cfg -m build/demo.map -o $@ \
+	$(CL65) -t apple2enh -O -I $(FNLIB) -C apple2enh-system.cfg -m build/demo.map -Ln build/demo.lbl -o $@ \
 	  samples/demo.c samples/demo_fx.s $(FNLIBA)
 
 # cadius takes type and load address from the name suffix (#FF2000 = SYS at $2000) and writes no
@@ -51,7 +55,7 @@ build/demo.po: build/DEMO.SYSTEM $(PRODOS) $(BOOT)
 	dd if=$(BOOT) of=$@ bs=1024 count=1 conv=notrunc 2>/dev/null
 
 clean:
-	rm -rf build/DEMO.SYSTEM build/demo.po build/demo.map build/disk build/shot.*
+	rm -rf build/DEMO.SYSTEM build/demo.po build/demo.map build/demo.lbl build/disk build/shot.* build/mcp
 
 run:
 	mkdir -p "$(SD)"
@@ -74,6 +78,23 @@ SHOT_DATA := $(DEV)/build/shot-data
 build/a2shot: tools/a2shot.c $(FNGO_B)/core/libapple2session.a
 	$(CXX) -O2 -x c -std=gnu11 -Wall -I $(FNGO_SRC)/core/include -c $< -o build/a2shot.o
 	$(CXX) -o $@ build/a2shot.o $(FNGO_LIBS) -lz $(SDL3_LIBS) -lpthread -ldl
+
+# make mcp: tools/a2ctl.c (the session with FujiNet Go's debugger on a Unix socket) for tools/a2_mcp.py
+SDL3_CFLAGS ?= $(shell pkg-config --cflags sdl3 2>/dev/null)
+build/a2ctl: tools/a2ctl.c $(FNGO_B)/core/libapple2session.a
+	$(CXX) -O2 -x c -std=gnu11 -Wall -I $(FNGO_SRC)/core/include $(SDL3_CFLAGS) -c $< -o build/a2ctl.o
+	$(CXX) -o $@ build/a2ctl.o $(FNGO_LIBS) -lz $(SDL3_LIBS) -lpthread -ldl
+
+# make mcp [DISK=image] [LABELS=file.lbl] [MCP_HIDDEN=1]: the machine boots DISK (default the demo) from
+# the SD card in build/mcp-data, with its own settings in build/mcp-config; socket build/mcp/a2.sock
+MCP_DISK   = $(abspath $(or $(DISK),build/demo.po))
+MCP_LABELS = $(abspath $(or $(LABELS),$(basename $(MCP_DISK)).lbl))
+mcp: build/a2ctl
+	mkdir -p "$(DEV)/build/mcp-data/fujinet/SD" build/mcp build/logs
+	cp "$(MCP_DISK)" "$(DEV)/build/mcp-data/fujinet/SD/"
+	printf '{"disk": "%s", "labels": "%s"}\n' "$(notdir $(MCP_DISK))" "$(MCP_LABELS)" > build/mcp/session.json
+	$(if $(MCP_HIDDEN),,A2CTL_WINDOW=1) build/a2ctl $(DEV)/build/mcp-config $(DEV)/build/mcp-data \
+	  $(FNGO_SRC)/tools/fujinet/work/out $(DEV)/build/mcp/a2.sock $(notdir $(MCP_DISK)) 2>&1 | tee build/logs/mcp.log
 
 $(FNGO_B)/core/libapple2session.a:
 	@echo "FujiNet Go's build is missing in build/fngo - run tools/setup-linux.sh fngo (or setup-macos.sh fngo)"; exit 1
