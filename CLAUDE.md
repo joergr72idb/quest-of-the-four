@@ -26,7 +26,9 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - Device specs and JSON queries go to the FujiNet in PETSCII as cc65 stores them: the IEC bus converts them to
   ASCII itself (`nativeTextToUnicode` in NDevice::fujidev_open). Converting them by hand swaps the cases.
 - samples/demo.s: raster colour writes come right after polling `$D012` (cycle 6-13); `$D020` writes that late
-  make a ragged left border, so only `$D021` changes per line.
+  make a ragged left border, so only `$D021` changes per line. Bad lines (line = 3 mod 8) stop the CPU from cycle 12:
+  their entry is written at the end of the line before (cycle 58-62 / 0-2), the counting done before that write
+  (measured with the MCP server 2026-12-09: every write at 6-13 or early, no notch at the bars' left edge).
 - By hand: start x64sc with `-remotemonitor`, then
   `printf 'm 0400 07e7\n' | nc -w 2 127.0.0.1 6510 > build/logs/screen.txt; tools/screen.py build/logs/screen.txt`.
   `grep -a 'Fuji cmd' build/logs/fujinet.log` lists commands that reached FujiNet-PC (`-a`: the log can contain NULs).
@@ -43,9 +45,35 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - `make fujinet` runs `tools/check-ports` first (refuses when another program listens on WEB_PORT or
   NETIEC_PORT - FujiNet-PC is the TCP server, VICE's bridge the client); `make run`/`config` also refuse when
   something is already connected to NETIEC_PORT (a second VICE). Like the Atari kit's check (2026-11-15).
+  It also refuses when this kit's own FujiNet-PC already runs on other ports (`make shot` leaves it running,
+  and `make fujinet` keeps a running one: VICE then found nobody on the new port, "no fujinet found",
+  2026-12-10) - `make stop` first.
   Tested: `make run NETIEC_PORT=1542 WEB_PORT=8003` works; afterwards fnconfig.ini keeps that port until the
   next `make fujinet`.
 - Start/stop FujiNet-PC only via `make fujinet` / `make stop`: they match this kit's instance by its full path.
 - macOS SIP strips `DYLD_*` when a program starts via `/usr/bin/python3` (or `/usr/bin/env`, `/bin/sh`): `make shot`
   hands the bridge path to tools/c64shot.py as `BRIDGE_LIBPATH`/`BRIDGE_DIR`, which sets it for VICE. Symptom of a
   missing bridge: "Real Device: Real device access is not available!" in build/shot.vice.log, "no fujinet found".
+- **MCP (2026-12-09):** tools/c64_mcp.py (stdio, stdlib only, `.mcp.json` name `c64`) talks to tools/c64_ctl.py
+  (`make mcp`), which starts x64sc with `-binarymonitor` on MCP_PORT (6530) and `-remotemonitor` on MCP_PORT+1 and
+  holds both connections (VICE takes one client each). Its extra options go at the END of x64sc's command line:
+  in front of `-config ...` VICE hung before writing its log (futex, nothing listening) - 2026-12-09.
+- Binary monitor: any command stops the C64 (event 0x62), EXIT 0xaa resumes (0x63); c64_ctl stops, runs a request,
+  resumes - milliseconds. Checkpoint hits send 0x11 (event) + 0x62. Checkpoint set answers 0x11, not 0x12.
+  Stepping from a checkpoint's address does not stop there again (unlike atari800).
+- The text monitor prints a register line + prompt `(C:$xxxx) ` on every stop: c64_ctl stops through the binary
+  side, drains it, then sends the command. Used for `d` (labels), `chis`, `ll`, `io`.
+- A resuming command (autostart, EXIT, step) sent to a RUNNING C64 first gives a "stopped" event of its own
+  (VICE stops to process it), then "resumed": c64_ctl's resume stops the C64 itself first and counts only
+  later stops (else start_program "stopped" in the KERNAL's RAM test, 2026-12-09 while debugging the demo).
+- VICE's autostart turns warp on and at its end back to what it found - during make mcp's own autostart that
+  was warp, so start_program stayed at 230 fps: it sends `warp off` (2026-12-09).
+- A new MCP session loads the labels of make mcp's program (NAME.lbl next to it) on first use.
+- Input tools resume a stopped C64 BEFORE sending the input: resuming after it lost a stop the input caused
+  at once (RESTORE -> NMI breakpoint at $FE43) - 2026-12-09.
+- ld65's `-Ln` file is VICE's label format; c64_mcp writes build/mcp/labels.lbl without `__` (linker) and `@`
+  (cc65's local @L1 in every function) names. `start_program` = autostart 0xdd (reset, LOAD, RUN) + a checkpoint
+  at main: 2-3 s, FujiNet-PC needs no restart (unlike the Atari kit).
+- VICE's autostart puts the PRG on a disk image: `-autostartprgdiskimage build/autostart-C64SC.d64` in VICE_ARGS
+  (without it: `~/.cache/vice/autostart-C64SC.d64`, from 2026-11-16 to 2026-12-09).
+
