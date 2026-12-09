@@ -60,3 +60,11 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   `CPCSE_HIDDEN_WINDOW` SDL3's Cocoa swap waited forever for a refresh of the hidden window - `make shot` timed
   out on the first API call. Check the patch still applies when bumping `CPCSE_TAG`. Never `cp` over a signed
   binary that ran before (macOS kills the new one, exit 137): `rm` first.
+- **MCP (2026-12-09):** CPCSyntaxError v0.16.0 has its own MCP server (`--mcp`, Streamable HTTP
+  127.0.0.1:6129/mcp, 23 tools, src/gui/devserver.cpp, docs/external-debugging.md). `make mcp` starts it with
+  `--api`, M4, test server; `SYM=` loads a symbol file (`build/%.sym` from SDCC's .noi via tools/noi2sym.py:
+  `name EQU &addr`, the emulator's format). `.mcp.json` registers it as `cpcse`. Tool arguments: `addr` (not
+  address), `timeout_ms`; `type_text` wait=false when a breakpoint will hit (with wait=true it answers with an error when the
+  machine stops, per the docs - not tested).
+  SDCC (sdcccall 1) passes the first 16-bit argument in HL: checked at `_network_open` (HL -> the URL).
+  Decided with the user: no own MCP server for now (the kit add-on `make mcp` instead).

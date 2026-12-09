@@ -12,6 +12,10 @@
 #                     after CMD (default 600 = 12 s), screenshot in build/shot.png (for tests)
 #   make fastshot CMD='RUN"HELLOC"'   the emulator's own headless mode: as fast as it can (not real
 #                     time - network timing differs), no KEYS, screenshot in build/shot.png, sound in build/shot.wav
+#   make mcp          the emulator in a window with its MCP server on 127.0.0.1:MCP_PORT (6129) and the
+#                     command API on API_PORT, M4 on, test web server started: for AI agents (breakpoints,
+#                     memory, registers, screen). SYM=build/fnhello.sym gives the debugger the C names;
+#                     MCP_HIDDEN=1 hides the window. See README, "Debugging with an AI agent (MCP)"
 #   make stop         stops the test web server
 #   make fujinet      optional: build/FNHELLO.BIN with fujinet-network-cpc (FujiNet's fujinet-lib
 #                     network API on the M4; fetch it first: tools/setup-linux.sh|setup-macos.sh fujinet)
@@ -41,7 +45,7 @@ CPCSE_ENV := CPCSE_HOME=$(DEV)/build/cpcse-home
 
 OBJ       := build/obj
 
-.PHONY: all sd www run shot fastshot stop clean fujinet fncheck
+.PHONY: all sd www run shot fastshot mcp stop clean fujinet fncheck
 
 all: build/HELLOC.BIN build/HELLOA.BIN build/HELLO.BAS build/DEMO.BIN build/samples.dsk sd
 
@@ -149,6 +153,19 @@ shot: all www build/cpcse-home/cpcse.ini | $(OBJ)
 	python3 -I tools/cpcshot.py $(API_PORT) $(FRAMES) '$(CMD)\n' '$(KEYS)' $(DEV)/build/shot.png -- \
 	  sh -c 'cd $(CPCSE) && exec env $(CPCSE_ENV) ./cpcse --roms $(CPCSE)/roms "$$@"' cpcse
 
+# for AI agents: the emulator's own MCP server (Streamable HTTP, http://127.0.0.1:MCP_PORT/mcp) and command
+# API; the window stays visible so you can watch (MCP_HIDDEN=1: hidden, as in make shot)
+MCP_PORT   ?= 6129
+MCP_HIDDEN ?=
+SYM        ?=
+mcp: all www build/cpcse-home/cpcse.ini $(if $(SYM),$(SYM))
+	cd $(CPCSE) && $(CPCSE_ENV) $(if $(MCP_HIDDEN),CPCSE_HIDDEN_WINDOW=1) ./cpcse --roms $(CPCSE)/roms \
+	  --mcp=$(MCP_PORT) --api=$(API_PORT) $(if $(SYM),--symbols $(abspath $(SYM)))
+
+# the C programs' symbols for the debugger: SDCC's .noi -> name EQU &addr
+build/%.sym: build/%.noi
+	python3 -I tools/noi2sym.py $< $@
+
 # headless and as fast as it can: the shot mode finds its ROMs only in the current folder, hence the cd
 fastshot: all www | $(OBJ)
 	cd $(CPCSE) && $(CPCSE_ENV) ./cpcse --shot $(DEV)/build/shot.bmp --model cpc6128 \
@@ -160,4 +177,4 @@ stop:
 	@pkill -f "$(WWW_PROC)" || true
 
 clean:
-	rm -rf build/obj build/*.BIN build/*.BAS build/*.dsk build/*.ihx build/*.map build/*.lk build/*.noi build/shot.* build/demo_raster.s
+	rm -rf build/obj build/*.BIN build/*.BAS build/*.dsk build/*.ihx build/*.map build/*.lk build/*.noi build/*.sym build/shot.* build/demo_raster.s
