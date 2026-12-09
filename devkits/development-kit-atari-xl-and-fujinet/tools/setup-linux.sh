@@ -42,7 +42,7 @@ step() { echo "==> $1 (log: build/logs/$2.log)"; }
 
 clone() {  # clone <github repo> <dir> <ref>
     [ -d "$SRC/$2" ] || git clone -q "https://github.com/$1.git" "$SRC/$2"
-    git -C "$SRC/$2" fetch -q --tags
+    git -C "$SRC/$2" fetch -q --tags --force
     git -C "$SRC/$2" checkout -q "$3"
     [ "$3" != master ] || git -C "$SRC/$2" pull -q
 }
@@ -69,8 +69,11 @@ build_fujinet_lib() {
 build_atari800() {
     step atari800 atari800
     clone atari800/atari800 atari800 "$ATARI800_TAG"
+    # the kit's patch: monitor commands KITIN (keys, console keys, joysticks), SCREENSHOT - for make mcp
+    git -C "$SRC/atari800" checkout -q -- . && git -C "$SRC/atari800" apply "$K/tools/atari800-kit.patch"
     ( cd "$SRC/atari800" && ./autogen.sh \
         && ./configure --prefix="$OPT/atari800" --target=default --with-video=sdl2 --with-sound=sdl2 --disable-download \
+           --enable-monitorbreakpoints \
         && make -j"$JOBS" && make install ) >"$LOG/atari800.log" 2>&1
     "$OPT/atari800/bin/atari800" -help | grep -q -- -netsio && echo "atari800 with NetSIO"
 }
