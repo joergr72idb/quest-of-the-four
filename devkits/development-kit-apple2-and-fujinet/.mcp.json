@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "apple2": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["tools/a2_mcp.py"]
+    }
+  }
+}

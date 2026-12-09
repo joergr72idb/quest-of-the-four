@@ -86,6 +86,50 @@ script in `build/fngo`; the a2shot binary is GPL-3 like it). It has its own sett
 `build/shot-config` and `build/shot-data`, so `make run` keeps its CONFIG settings. The emulator's
 ports are fixed, so it refuses while `make run` is open.
 
+## Debugging with an AI agent (MCP)
+
+`tools/a2_mcp.py` is an [MCP](https://modelcontextprotocol.io) server (stdio, Python standard
+library only) that lets an AI agent such as Claude Code drive the emulated Enhanced Apple //e with
+its built-in FujiNet and debug a program in it. FujiNet Go already has a complete 6502/65C02
+debugger engine (its debugger windows use it); `make mcp` runs `tools/a2ctl.c`, a small program on
+FujiNet Go's session library like `a2shot`, that keeps the machine running with the engine attached
+and offers it on a Unix socket, `build/mcp/a2.sock` (owner only). No patch to FujiNet Go.
+
+```sh
+make mcp                         # the demo (build/demo.po, labels build/demo.lbl), in a window with sound
+make mcp DISK=../myprog/x.po     # another ProDOS disk; labels from x.lbl next to it (or LABELS=)
+make mcp MCP_HIDDEN=1            # no window
+```
+
+The window shows the screen and takes keys (F12 = Ctrl-Reset, Shift+F12 = power cycle). The machine
+has its own settings and SD card in `build/mcp-config` and `build/mcp-data`. The kit's `.mcp.json`
+registers the server as `apple2` for Claude Code started in this folder (it asks once whether to use
+it). `make mcp` has to be running before the agent uses the tools; like `make shot` it refuses while
+`make run` is open (the emulator's ports are fixed).
+
+| Tools | |
+|---|---|
+| `screen_text`, `screenshot`, `type_text`, `press_key`, `joystick`, `button`, `run_frames`, `reset`, `quit` | the Apple II as a user sees it; the text screen in 40 or 80 columns (from the 80COL switch, inverse lower case and MouseText with ALTCHAR); keys as in `make shot`; 60 frames = 1 s |
+| `registers`, `set_register`, `read_memory`, `write_memory`, `disassemble` | addresses and expressions as the debugger console reads them: `$C000`, labels (`_main`), `[addr]`/`{addr}`, bank prefixes (`aux:$0400`, `lc1:`, `rom:`); reads never trigger soft switches |
+| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step`, `trace` | execute, read and write breakpoints (soft switches too: `$C030` = the speaker), with conditions (`a == $8D`, `value == 0`); `step` into / over / out; the instruction trace with cycles and scanline |
+| `machine` | the soft switches, slots and memory map; the video mode; the FujiNet link (SmartPort requests, replies, timeouts, its devices); FujiNet's log |
+| `start_program`, `load_labels`, `monitor` | power on with a disk and stop at `_main`; cc65's `-Ln` labels; any other command of the debugger console (`find`, `watch`, `print`, `save`, `scanline`, ...) |
+
+A session (tested 2026-12-09 on Debian 13, with and without a window):
+
+| Tool call | Answer |
+|---|---|
+| `start_program` with the demo | ProDOS booted from the FujiNet SD card, stopped at `_main` ($2511), 736 labels |
+| `disassemble`, `step` over | `JSR $3BFC ; decsp1`, `JSR $3FCD ; _printf`; the JSR as one step |
+| `step` out of `_main` | not back within 5 s (the demo's main loop) - paused in `_fx` code |
+| `trace` on, `run_frames` 30, `trace` 4 | `STA $097F,X` etc. with cycle, scanline and registers |
+| `machine` fujinet | link connected, 1372 requests / 1372 replies, units `FUJINET_DISK_48` ... `NETWORK` ... |
+| boot without a disk, `breakpoint` read `$C010`, `press_key` DOWN | stopped where CONFIG clears the keyboard strobe |
+| `press_key` TAB, `screen_text` | CONFIG switched from the host list to the SmartPort drives |
+
+When the agent's connection ends, its breakpoints are deleted, the trace is switched off and a
+stopped machine runs on.
+
 ## The demo (`samples/demo.c`, `samples/demo_fx.s`)
 
 A small demoscene-style screen: a logo in a 3x5 block font with a rainbow running through it,
