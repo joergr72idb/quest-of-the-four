@@ -1,8 +1,8 @@
 # Sinclair QL client
 
-C with C68, built with the QL kit ([development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet): xtc68 + C68, sQLux). The network goes through the QDOS device driver of [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) (`n1_`–`n8_`): [`fujinet-network.h`](fujinet-network.h) and [`network.c`](network.c) offer fujinet-lib's calls on top of it, so the shared [`../common/quest_core.c`](../common/quest_core.c) runs unchanged. [`platform.c`](platform.c) holds what is QL-specific.
+C with C68, built with the QL kit ([development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet): xtc68 + C68, sQLux). The network goes through a QDOS network device driver (`n1_`–`n8_`, not public yet): [`fujinet-network.h`](fujinet-network.h) and [`network.c`](network.c) offer fujinet-lib's calls on top of it, so the shared [`../common/quest_core.c`](../common/quest_core.c) runs unchanged. [`platform.c`](platform.c) holds what is QL-specific.
 
-FujiNet for the QL is being built emulator first (phase 1: FujiBus over ser2 to FujiNet-PC; the real interface is planned for the ROM port). See [Limitations](#limitations): fujinet-ql and the QL kit are not public yet.
+See [Limitations](#limitations): the network driver and the QL kit are not public yet.
 
 ## What you see
 
@@ -19,7 +19,7 @@ FujiNet for the QL is being built emulator first (phase 1: FujiBus over ser2 to 
 
 ## Build and run
 
-Needs the QL kit and fujinet-ql next to this repo (`DEV=`, `FNQL=` for other places), and FujiNet-PC built once (`fujinet-ql/tools/fujinet-pc.sh build`).
+Needs the QL kit and the network driver next to this repo (`DEV=`, `FNQL=` for other places), and FujiNet-PC built once (see the driver's README).
 
 ```sh
 cd clients/ql
@@ -41,15 +41,14 @@ EXEC_W win1_quest
 
 `fndrv` (from version 2) also counts the 50 Hz poll interrupts: that is the client's clock.
 
-Tested in the emulator only (2026-12-05): connect, map download, status, messages, divider, walking (`STEP R`, `MOVE R`/`MOVE N` from a held key), `KEY X`, `FIRE`. The map (4 KB) takes about 7 s: ser2 at 9600 baud is the limit of phase 1.
+Tested in the emulator only (2026-12-05): connect, map download, status, messages, divider, walking (`STEP R`, `MOVE R`/`MOVE N` from a held key), `KEY X`, `FIRE`. The map (4 KB) takes about 7 s: ser2 at 9600 baud is the limit for now.
 
 ## Limitations
 
-- **Others cannot build it yet**: it needs [fujinet-ql](https://github.com/joergr72idb/fujinet-ql)
-  (the QDOS driver `fndrv` and the helper job `fnsrv`) and the QL kit, and both repositories are
-  private for now. The links above only work for people with access.
-- **Emulator only** (sQLux, 2026-12-05). There is no FujiNet hardware for the QL yet: phase 1 runs
-  FujiBus over the QL's ser2 to FujiNet-PC, the real interface (ROM port) is still being designed.
+- **Others cannot build it yet**: it needs the network driver (the QDOS driver `fndrv` and the
+  helper job `fnsrv`) and the QL kit, and both are private for now. The kit link above only works
+  for people with access.
+- **Emulator only** (sQLux, 2026-12-05): the driver talks to FujiNet-PC over the QL's ser2.
 - **Slow network**: ser2 at 9600 baud. The map (4 KB) takes about 7 s, and busy moments in the game
   (many figures moving) arrive later than on the other clients.
 - **Four colours**: mode 4 has black, red, green and white only. Houses are told apart by their
