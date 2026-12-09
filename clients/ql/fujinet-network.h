@@ -1,9 +1,9 @@
 /* Quest of the Four - QL client: fujinet-lib's network calls on the QL (the part the core uses).
  *
- * The QL has no fujinet-lib. These calls go through the QDOS device driver of fujinet-ql
- * (n1_-n8_, https://github.com/joergr72idb/fujinet-ql): network_open("N:TCP://host:port/")
+ * The QL has no fujinet-lib. These calls go through a QDOS network device driver
+ * (n1_-n8_, not public yet): network_open("N:TCP://host:port/")
  * opens the channel "n1_tcp://host:port/", and the rest are ordinary QDOS I/O calls on it. The
- * client never sees how the driver reaches FujiNet (phase 1: FujiBus over ser2, later the ROM port).
+ * client never sees how the driver reaches FujiNet.
  *
  * C68 has no <stdint.h>: the fixed-size types the core uses are defined here (C68: short 16 bit,
  * long 32 bit).

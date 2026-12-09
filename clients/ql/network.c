@@ -1,4 +1,4 @@
-/* Quest of the Four - QL client: fujinet-lib's network calls through fujinet-ql's n1_ driver
+/* Quest of the Four - QL client: fujinet-lib's network calls through the QDOS driver n1_
  * (see fujinet-network.h). C68.
  *
  * network_status() does the reading: it takes whatever has arrived on the channel (IO.FSTRG

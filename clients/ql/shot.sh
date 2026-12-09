@@ -1,5 +1,5 @@
 #!/bin/sh
-# Headless match for the QL client: the Quest server and 3 bots on this PC, then fujinet-ql's test
+# Headless match for the QL client: the Quest server and 3 bots on this PC, then the network driver's test
 # setup (FujiNet-PC on a virtual serial cable, the n1_ driver, sQLux) runs the client.
 #   clients/ql/shot.sh            (make shot calls it) -> build/shot*.png, build/logs/
 #   RUN=1 clients/ql/shot.sh      (make run): the same in a window, to play

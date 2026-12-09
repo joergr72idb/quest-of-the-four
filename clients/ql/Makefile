@@ -1,14 +1,14 @@
 # Quest of the Four - Sinclair QL client (C68), built with the QL kit
-# (development-kit-ql-and-fujinet: xtc68 + C68, sQLux). Network through fujinet-ql's QDOS driver
-# n1_ (fndrv + its physical layer fnsrv, FujiNet-PC): https://github.com/joergr72idb/fujinet-ql
+# (development-kit-ql-and-fujinet: xtc68 + C68, sQLux). Network through a QDOS driver n1_
+# (fndrv + its helper job fnsrv, FujiNet-PC), not public yet: its folder is FNQL
 #
 #   make                              build/ql/quest for the server 127.0.0.1:6540
 #   make SERVER=... PORT=... NAME=...
 #   make run                          play: server + 3 bots, FujiNet-PC, the driver, sQLux in a window
 #   make run LINE=rom / make shot LINE=rom
-#                                     the same through fujinet-ql's ROM-port board model (phase 2:
-#                                     its tools/sqlux.sh build once) instead of ser2
-#   make shot                         headless match in the emulator: fujinet-ql's test setup
+#                                     the same over the driver's other connection instead of ser2
+#                                     (see the driver's README)
+#   make shot                         headless match in the emulator: the driver's test setup
 #                                     (FujiNet-PC, pty cable) + the driver + this client, against a
 #                                     server you started (python3 server/quest_server.py)
 #
@@ -53,7 +53,7 @@ $(QLDIR)/quest: ../common/quest_core.c platform.c network.c platform.h fujinet-n
 	mkdir -p $(QLDIR)
 	$(QCC) $(CFLAGS) -o $@ ../common/quest_core.c platform.c network.c
 
-# the driver and its physical layer from fujinet-ql, next to the client on WIN1_
+# the driver and its helper job from FNQL, next to the client on WIN1_
 $(QLDIR)/fndrv_bin $(QLDIR)/fnsrv: FORCE
 	$(MAKE) -s -C $(FNQL) ql
 	cp $(FNQL)/build/ql/fndrv_bin $(FNQL)/build/ql/fnsrv $(FNQL)/build/ql/fnsrvp $(QLDIR)/
