@@ -68,6 +68,7 @@ make shot CMD='RUN"HELLOC"'    # run without a visible window, screenshot -> bui
 make shot CMD='RUN"HELLOC"' KEYS='wait 300; key SPACE; type PRINT 6*7\n'
 make fastshot CMD='RUN"HELLOC"'   # the emulator's own headless mode: faster than real time, no KEYS,
                                # the sound of the run in build/shot.wav
+make mcp                       # emulator window with its MCP server for AI agents (see below)
 make stop                      # stops the test web server
 make fujinet                   # optional: build/FNHELLO.BIN with fujinet-network-cpc, onto the SD card
 ```
@@ -106,6 +107,46 @@ mode instead: no window at all, but as fast as it can, so a network program sees
 It also records the sound of the run to `build/shot.wav` (the emulator's `--wav`; it only works in
 this mode). E.g. `ffmpeg -i build/shot.wav -lavfi showspectrumpic=s=1200x500 spec.png` shows the
 notes without listening.
+
+## Debugging with an AI agent (MCP)
+
+CPCSyntaxError has its own [MCP](https://modelcontextprotocol.io) server. `make mcp` starts the
+emulator with it (and with the command API, the M4 and the test web server), so an AI agent such as
+Claude Code can load and run programs, type, set breakpoints, step, read memory and registers,
+disassemble and take screenshots while you watch the window.
+
+```sh
+make fujinet                                # or your own program
+make mcp SYM=build/fnhello.sym              # C names for the debugger; MCP_HIDDEN=1: no window
+```
+
+| Setting | Default | |
+|---|---|---|
+| `MCP_PORT` | 6129 | the MCP server: `http://127.0.0.1:6129/mcp` (Streamable HTTP) |
+| `API_PORT` | 6128 | the command API (`opt/cpcse/cpcse-ctl`) |
+| `SYM` | | a symbol file; `build/NAME.sym` is made from SDCC's `build/NAME.noi` (`tools/noi2sym.py`) |
+| `MCP_HIDDEN` | | `1`: the window is hidden, as in `make shot` |
+
+The kit's `.mcp.json` registers the server as `cpcse` for Claude Code started in this folder (it asks
+once whether to use it). Elsewhere: `claude mcp add --transport http cpcse http://127.0.0.1:6129/mcp`.
+The emulator has to be running (`make mcp`) before the agent uses the tools. Both servers listen on
+127.0.0.1 only.
+
+A session that stops in fujinet-network-cpc's `network_open` and looks at its URL (tested
+2026-12-09 on Debian 13):
+
+| Tool call | Answer |
+|---|---|
+| `breakpoint` action=add addr=`_network_open` | breakpoint at &59CF |
+| `type_text` text=`RUN"FNHELLO\n` wait=false | |
+| `wait_for_stop` | `Breakpoint at &59CF` |
+| `get_registers` | HL = &41F4: SDCC passes the first argument in HL (DE for the second) |
+| `read_memory` addr=`0x41F4` | `N1:HTTP://127.0.0.1:8765/hello.txt` |
+| `breakpoint` action=clear, `resume`, `run_frames` 300, `screenshot` | the finished FNHELLO screen |
+
+Set breakpoints before `type_text` and give it `wait=false`: with `wait=true` it answers with an error
+as soon as the breakpoint stops the machine. `build/logs/www.log` shows the HTTP requests that reached the
+test server. `api_command` command=`quit` closes the emulator.
 
 ## The demo (`samples/demo.c`, `demo_fx.s`, `demo_raster.py`)
 
