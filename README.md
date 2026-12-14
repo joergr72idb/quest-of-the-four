@@ -2,7 +2,7 @@
 
 A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL, ZX Spectrum; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
-Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06) the Atari ST (2026-12-07, Hatari, over a serial bridge: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1: [`clients/dos`](clients/dos/README.md)) the Sinclair QL (2026-12-05, sQLux, through a network driver that is not public yet: [`clients/ql`](clients/ql/README.md)) and the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)), Python bots, two browser screens.
+Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06) the Atari ST (2026-12-07, Hatari, over a serial bridge, and since 2026-12-14 also over STinG, the TCP/IP stack for TOS: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1: [`clients/dos`](clients/dos/README.md)) the Sinclair QL (2026-12-05, sQLux, through a network driver that is not public yet: [`clients/ql`](clients/ql/README.md)) and the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)), Python bots, two browser screens.
 
 **On real hardware:** an Atari 800XL with FujiNet, the client loaded from a TNFS server in the LAN, and a Schneider CPC 6128 with an M4 board (the client uploaded through the M4's web interface), both playing against the server on another computer:
 
@@ -18,6 +18,8 @@ Status: playable prototype (2026-11-28). Server with rules v2 (everything from t
 | ![Atari ST](docs/screenshots/atarist.png) | ![IBM PC/AT](docs/screenshots/dos.png) |
 | **Sinclair QL** | **ZX Spectrum 48K + Spectranet** |
 | ![Sinclair QL](docs/screenshots/ql.png) | ![ZX Spectrum](docs/screenshots/zx.png) |
+| **Atari ST + STinG (TCP/IP for TOS)** | |
+| ![Atari ST over STinG](docs/screenshots/atarist-sting.png) | |
 
 All eight in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari, 86Box, sQLux, Fuse) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
 
