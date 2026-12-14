@@ -55,5 +55,3 @@ Tested in the emulator only (2026-12-05): connect, map download, status, message
   number, not their colour; the QL has no yellow, so your own hero and home floor are white.
 - **No house of its own**: like every guest it needs a free seat, so it cannot join when four
   machines already play.
-- **The screenshot** in the main README is from before the guest names: it still says AMSTRAD
-  (the seat it took) instead of SINCLAIR.
