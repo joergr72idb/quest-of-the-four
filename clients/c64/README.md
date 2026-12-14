@@ -31,6 +31,6 @@ make run                                  # the kit's VICE + FujiNet-PC with que
 make shot KEYS='wait 900; joy down 60'    # headless, last frame -> build/shot.png, text -> build/shot.txt
 ```
 
-On a real C64 with FujiNet: `LOAD"QUEST",8` and `RUN` from `quest.d64`. In the text dump of `make shot` the letters come out in lower case; that is the dump tool reading the other C64 character set. The picture is right.
+On a real C64 with FujiNet: mount `quest.d64` in slot 1 (drive 8), switch the C64 off and on, then `LOAD"QUEST",8` and `RUN` (the FujiNet keeps the disk mounted; the ← key in CONFIG did not boot it on real hardware). In the text dump of `make shot` the letters come out in lower case; that is the dump tool reading the other C64 character set. The picture is right.
 
-Tested in the emulator only (2026-11-28): connect, map, status, messages, held joystick, cursor keys as `STEP`, fire + direction (a pact was made), `KEY`.
+Tested in the emulator (2026-11-28): connect, map, status, messages, held joystick, cursor keys as `STEP`, fire + direction (a pact was made), `KEY`. On real hardware (2026-12-14): a C64C with a self-built FujiNet IEC board (LOLIN D32 Pro, image and guide in the [C64 kit](https://github.com/joergr72idb/development-kit-c64-and-fujinet/blob/main/docs/hardware.md)), `quest.d64` from a TNFS server in the LAN: connected, map loaded, played against three bots.
