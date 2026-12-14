@@ -14,33 +14,51 @@
 # Start the server first: python3 server/quest_server.py (from the root of this repository).
 # A real ST: copy build/QUEST.TOS to it, connect the serial port to the PC (null modem or
 # USB-serial cable), run python3 tools/st_bridge.py --device /dev/ttyUSB0, start QUEST.TOS.
+#
+# NET=sting: the same client on STinG's TCP/IP (network_sting.c) instead of st_bridge.py's frames.
+#   make NET=sting                    build-sting/QUEST.TOS for 10.0.2.2:6540 (= this PC, seen from
+#                                     the ST through the kit's SLIP bridge)
+#   make NET=sting run / shot         the kit's SLIP bridge + Hatari booting STinG (the kit's
+#                                     build/stingdisk: tools/setup-linux.sh sting in the kit first)
+#   A real ST: STinG set up (any network driver), copy build-sting/QUEST.TOS, build with
+#   SERVER= the server's address as the ST sees it.
 
 KIT     := development-kit-atari-st-and-sting
 DEV     ?= $(abspath $(if $(wildcard ../../devkits/$(KIT)/opt),../../devkits/$(KIT),../../../$(KIT)))
 CC      := $(DEV)/opt/cross/bin/m68k-atari-mintelf-gcc
 STRIP   := $(DEV)/opt/cross/bin/m68k-atari-mintelf-strip
 
+NET     ?= serial
+ifeq ($(NET),sting)
+SERVER  ?= 10.0.2.2
+else
 SERVER  ?= 127.0.0.1
+endif
 PORT    ?= 6540
 NAME    ?= ATARIST
 THEME   ?= aetheria
 SECONDS ?= 30
 KEYS    ?=
 
-OBJ     := build
+OBJ     := $(if $(filter sting,$(NET)),build-sting,build)
 DISK    := $(OBJ)/disk
 LINE    := $(abspath $(OBJ))/st-serial
 CFLAGS  := -O2 -Wall -m68000 -I. -I../common -I$(OBJ) \
            -DSERVER_HOST='"$(SERVER)"' -DSERVER_PORT='"$(PORT)"' -DPLAYER_NAME='"$(NAME)"'
+ifeq ($(NET),sting)
+SRC     := ../common/quest_core.c platform.c network_sting.c stcall.S
+CFLAGS  += -DPLAT_TITLE='"ATARI ST (STING)"'
+else
 SRC     := ../common/quest_core.c platform.c network.c
+endif
 HATARI_LINE := --rs232-in $(LINE) --rs232-out $(LINE) --joystick 1
 
-.PHONY: all run shot bridge clean
+.PHONY: all run shot bridge clean stingdisk
 .DELETE_ON_ERROR:
 
 all: $(DISK)/QUEST.TOS
 
-SERVER_ID := $(SERVER) $(PORT) $(NAME) $(THEME)
+SERVER_ID := $(SERVER) $(PORT) $(NAME) $(THEME) $(NET)
 ifneq ($(shell cat $(OBJ)/server.txt 2>/dev/null),$(SERVER_ID))
 $(shell mkdir -p $(OBJ) && echo "$(SERVER_ID)" > $(OBJ)/server.txt && rm -f $(OBJ)/QUEST.TOS)
 endif
@@ -56,6 +74,29 @@ $(OBJ)/QUEST.TOS: $(SRC) platform.h fujinet-network.h ../common/quest_platform.h
 $(DISK)/QUEST.TOS: $(OBJ)/QUEST.TOS
 	mkdir -p $(DISK)
 	cp $< $@
+
+ifeq ($(NET),sting)
+# drive C = the kit's STinG disk (AUTO\STING.PRG, STING\ with SLIP.STX) + QUEST.TOS
+SLIPBRIDGE := $(DEV)/build/slipbridge
+stingdisk:
+	$(MAKE) -C $(DEV) --no-print-directory stingdisk slip >/dev/null
+	cp -r $(DEV)/build/stingdisk/. $(DISK)/
+run: all stingdisk
+	@$(SLIPBRIDGE) --pty $(LINE) > $(OBJ)/bridge.log 2>&1 & \
+	 bp=$$!; sleep 1; \
+	 export STDISK=$(abspath $(DISK)) HATARI_EXTRA="$(HATARI_LINE)" \
+	   HOME=$(DEV)/build/hatari/home XDG_CONFIG_HOME=$(DEV)/build/hatari/home/.config; \
+	 hatari $$($(DEV)/tools/hatari-opts.sh) --cmd-fifo $(abspath $(OBJ))/hatari.fifo \
+	     --screenshot-dir $(abspath $(OBJ)) --auto 'C:\QUEST.TOS'; \
+	 kill $$bp
+
+shot: all stingdisk
+	@$(SLIPBRIDGE) --pty $(LINE) -v > $(OBJ)/bridge.log 2>&1 & \
+	 bp=$$!; sleep 1; \
+	 STDISK=$(abspath $(DISK)) HATARI_EXTRA="$(HATARI_LINE)" \
+	   $(DEV)/tools/stshot.sh QUEST.TOS $(SECONDS) $(abspath $(OBJ))/shot.png "$(KEYS)"; \
+	 kill $$bp; grep -c 'ST[<>]' $(OBJ)/bridge.log | sed 's/^/packets through the bridge: /'
+else
 
 # the bridge in the background (its log: build/bridge.log), until Hatari ends
 run: all
@@ -73,6 +114,8 @@ shot: all
 	 STDISK=$(abspath $(DISK)) HATARI_EXTRA="$(HATARI_LINE)" \
 	   $(DEV)/tools/stshot.sh QUEST.TOS $(SECONDS) $(abspath $(OBJ))/shot.png "$(KEYS)"; \
 	 kill $$bp; tail -3 $(OBJ)/bridge.log
+
+endif
 
 clean:
 	rm -f $(OBJ)/QUEST.TOS $(OBJ)/tiles.h $(OBJ)/server.txt $(DISK)/QUEST.TOS $(OBJ)/shot.png
