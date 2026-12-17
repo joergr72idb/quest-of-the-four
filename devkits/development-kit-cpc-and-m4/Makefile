@@ -11,7 +11,8 @@
 #   make run          the emulator in a window, M4 on, SD card = m4sd/ (then: RUN"HELLOC")
 #   make shot CMD='RUN"HELLOC"' KEYS='wait 100; key SPACE'   run without a visible window in real time,
 #                     keys from KEYS (tools/cpcshot.py, the emulator's command API on API_PORT), FRAMES frames
-#                     after CMD (default 600 = 12 s), screenshot in build/shot.png (for tests)
+#                     after CMD (default 600 = 12 s), screenshot in build/shot.png, text screen in
+#                     build/shot.txt (tools/cpctext.py, for tests)
 #   make fastshot CMD='RUN"HELLOC"'   the emulator's own headless mode: as fast as it can (not real
 #                     time - network timing differs), no KEYS, screenshot in build/shot.png, sound in build/shot.wav
 #   make mcp          the emulator in a window with its MCP server on 127.0.0.1:MCP_PORT (6129) and the
@@ -185,14 +186,18 @@ KEYS      ?=
 API_PORT  ?= 6128
 # shot and fastshot clean up after themselves: a test web server they started is stopped at the end
 # (one that was running before keeps running), also when the run fails.
+# the text screen of a shot: build/shot.png against the OS ROM's font (tools/cpctext.py)
+FONT_ROM := $(CPCSE)/roms/Amstrad CPC 6128 OS (1985)(Amstrad).bin
+SHOT_TEXT = python3 -I tools/cpctext.py build/shot.png '$(FONT_ROM)' build/shot.txt
 WWW_WAS = was=$$(pgrep -f "$(WWW_PROC)" >/dev/null && echo 1); $(MAKE) -s www WWW_PORT=$(WWW_PORT) || exit 1
 WWW_END = rc=$$?; [ -n "$$was" ] || pkill -f "$(WWW_PROC)" || true; exit $$rc
 shot: all program build/cpcse-home/cpcse.ini | $(OBJ)
-	rm -f build/shot.png
+	rm -f build/shot.png build/shot.txt
 	@$(WWW_WAS); \
 	echo "cpcshot.py $(API_PORT) $(FRAMES) '$(CMD)\n' ..."; \
 	python3 -I tools/cpcshot.py $(API_PORT) $(FRAMES) '$(CMD)\n' '$(KEYS)' $(DEV)/build/shot.png -- \
-	  sh -c 'cd $(CPCSE) && exec env $(CPCSE_ENV) ./cpcse --roms $(CPCSE)/roms "$$@"' cpcse; \
+	  sh -c 'cd $(CPCSE) && exec env $(CPCSE_ENV) ./cpcse --roms $(CPCSE)/roms "$$@"' cpcse \
+	  && $(SHOT_TEXT) && echo "text screen: build/shot.txt"; \
 	$(WWW_END)
 
 # for AI agents: the emulator's own MCP server (Streamable HTTP, http://127.0.0.1:MCP_PORT/mcp) and command
@@ -210,12 +215,14 @@ build/%.sym: build/%.noi
 
 # headless and as fast as it can: the shot mode finds its ROMs only in the current folder, hence the cd
 fastshot: all program | $(OBJ)
+	rm -f build/shot.png build/shot.txt
 	@$(WWW_WAS); \
 	(cd $(CPCSE) && $(CPCSE_ENV) ./cpcse --shot $(DEV)/build/shot.bmp --model cpc6128 \
 	  --frames $(FRAMES) --m4 $(M4SD) --type '$(CMD)\n' --wav $(DEV)/build/shot.wav > $(DEV)/build/logs/shot.log 2>&1); \
 	$(WWW_END)
 	$(if $(filter Darwin,$(UNAME)),sips -s format png build/shot.bmp --out build/shot.png > /dev/null,python3 -I tools/bmp2png.py build/shot.bmp build/shot.png)
-	@echo "screenshot: build/shot.png"
+	@$(SHOT_TEXT)
+	@echo "screenshot: build/shot.png, text screen: build/shot.txt"
 
 stop:
 	@pkill -f "$(WWW_PROC)" || true
@@ -231,6 +238,7 @@ check:
 	need '$(RASM)' 'RASM' 'tools/setup-linux.sh rasm (macOS: tools/setup-macos.sh rasm)'; \
 	need '$(IDSK)' 'iDSK' 'tools/setup-linux.sh idsk (macOS: tools/setup-macos.sh idsk)'; \
 	need '$(CPCSE)/cpcse' 'CPCSyntaxError' 'tools/setup-linux.sh cpcse (macOS: tools/setup-macos.sh cpcse)'; \
+	need '$(FONT_ROM)' 'the 6128 OS ROM (font for build/shot.txt)' 'tools/setup-linux.sh cpcse (macOS: tools/setup-macos.sh cpcse)'; \
 	cmd 'python3' 'sudo apt install python3 (macOS: brew install python3)'; \
 	may '$(FNCPC)/include' 'fujinet-network-cpc (make fujinet)' 'not there: tools/setup-linux.sh fujinet (macOS: tools/setup-macos.sh fujinet)'; \
 	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi

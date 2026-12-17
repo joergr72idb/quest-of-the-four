@@ -22,7 +22,9 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - Sound: only the headless mode records (`--wav`/`--record` are read in main.cpp's `--shot` path; the GUI ignores
   them) - `make fastshot` writes build/shot.wav. The AY output has a DC offset (no coupling capacitor), so a
   spectrogram shows a band from 0 Hz: not a bug in the tune (2026-11-17).
-- Screenshots go through a smoothing filter: edges between colours blend over a few pixels. To check raster
+- Screenshots go through a smoothing filter: edges between colours blend over a few pixels (2026-12-17: white on
+  black stays sharp, bright green and mode 2 yellow blend 1-2 columns; mode 2 glyphs start at column 63, mode 1
+  matches at 64). To check raster
   timing, decode the PNG and compare border (x=20, x=750) with the screen (x=66, x=700) line by line; a screen line
   is 2 PNG rows, screen line 0 is PNG row 78, 1 us = 16 PNG pixels.
 - samples/demo: the raster routine is generated (samples/demo_raster.py -> build/demo_raster.s) with the timing in
@@ -49,6 +51,11 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   becomes the connection, listening stops (CPCSyntaxError closes the listening fd on accept and binds to 127.0.0.1
   unless its LAN option is on). Tested through fujinet-network-cpc's T5 (two clients one after the other); not
   yet on a real M4.
+- `build/shot.txt` (2026-12-17, shot + fastshot): tools/cpctext.py matches 8x8 cells of build/shot.png against the
+  6128 OS ROM font at &3800 (`FONT_ROM`; checked in the ROM file: 'A', 'g'), brightness split per cell (middle of
+  each pixel), exact or nearest within 4 pixels, both polarities; mode + column offset searched (60-68, most exact
+  matches). ~1 s. Tested: HELLOC, Quest client (green line), BASIC MODE 0/1/2, PEN/PAPER swapped, pens 2/3.
+  Typed CMDs need ~8 frames a key before the shot: a short SHOT_MS shoots half-typed screens.
 - Test server: `make www` (127.0.0.1:8765, samples/www). `make shot`/`fastshot` start it inside the recipe and stop
   it at the end unless it ran before (WWW_WAS/WWW_END, 2026-12-17; tested: own, kept, failing). `build/logs/www.log` shows the requests that
   arrived - a quick way to verify network code without the screen.

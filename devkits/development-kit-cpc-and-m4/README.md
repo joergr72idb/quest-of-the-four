@@ -64,7 +64,7 @@ above. Not tested yet - reports are welcome (GitHub issues).
 make                           # samples -> build/ and the SD card m4sd/, plus build/samples.dsk
 make www                       # test web server for the network samples (127.0.0.1:8765, samples/www)
 make run                       # emulator window, CPC 6128 with M4 (starts the test server too)
-make shot CMD='RUN"HELLOC"'    # run without a visible window, screenshot -> build/shot.png (FRAMES=600)
+make shot CMD='RUN"HELLOC"'    # run without a visible window: build/shot.png + build/shot.txt (FRAMES=600)
 make shot CMD='RUN"HELLOC"' KEYS='wait 300; key SPACE; type PRINT 6*7\n'
 make fastshot CMD='RUN"HELLOC"'   # the emulator's own headless mode: faster than real time, no KEYS,
                                # the sound of the run in build/shot.wav
@@ -121,6 +121,11 @@ mode instead: no window at all, but as fast as it can, so a network program sees
 It also records the sound of the run to `build/shot.wav` (the emulator's `--wav`; it only works in
 this mode). E.g. `ffmpeg -i build/shot.wav -lavfi showspectrumpic=s=1200x500 spec.png` shows the
 notes without listening.
+
+Both also write `build/shot.txt`, the text screen as plain text. The CPC keeps no text in memory, so
+`tools/cpctext.py` reads it from the screenshot: each character cell is compared with the font of
+the CPC's firmware ROM, in mode 0, 1 or 2 (whichever fits), also inverse text and any pen. Characters
+a program redefined (`SYMBOL`) or drew itself come out as `#`. Plain ASCII as in the other kits.
 
 `make shot` and `make fastshot` clean up after themselves: the test web server they start is stopped
 at the end (also when the run fails); one that was running before keeps running.
