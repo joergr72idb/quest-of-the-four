@@ -7,12 +7,14 @@ as it can), so network programs see the same timing as on a real CPC.
     cpcshot.py PORT FRAMES 'CMD' 'KEYS' OUT.png -- cpcse-command...
 
 KEYS: commands separated by ';', one after another after CMD (50 frames = 1 s):
-    wait N            nothing for N frames
+    wait N            nothing for N frames (wait Nms: N milliseconds)
     type TEXT         typed as a person would (capitals with SHIFT)
     key NAME          one key, held 4 frames: RETURN/ENTER SPACE ESC DEL COPY TAB UP DOWN LEFT RIGHT,
                       F0-F9, a letter or digit, or an emulator key code (KeyA, Digit1, ControlLeft, ...)
     joy DIR [N]       joystick 0 for N frames (default 16), as taps of the cursor keys (the emulator's
-                      joystick emulation): up down left right; fire = Ctrl
+                      joystick emulation): up down left right; fire = Ctrl; N also as Nms
+wait, type, key and joy are the key script core: they mean the same in every kit (wait 500ms is half
+a second everywhere).
 """
 import json
 import os
@@ -43,6 +45,17 @@ def key_code(name):
     sys.exit(f"cpcshot: unknown key {name!r}")
 
 
+def count(arg, default):
+    """N frames, or Nms milliseconds (50 frames a second)"""
+    if not arg:
+        return default
+    if arg.endswith("ms") and arg[:-2].isdigit():
+        return max(1, round(int(arg[:-2]) * 50 / 1000))
+    if arg.isdigit():
+        return int(arg)
+    sys.exit(f"cpcshot: {arg!r} is no number of frames or milliseconds (e.g. 50 or 1000ms)")
+
+
 def parse(script):
     """-> list of (request, frames it takes); exits on errors before the emulator starts"""
     out = []
@@ -52,7 +65,8 @@ def parse(script):
             continue
         word, _, arg = cmd.partition(" ")
         if word == "wait":
-            out.append((f"frames {int(arg)}", int(arg)))
+            n = count(arg.strip(), None)
+            out.append((f"frames {n}", n))
         elif word == "type":
             out.append(({"cmd": "type", "text": arg.replace("\\n", "\n"), "wait": 1}, 8 * len(arg)))
         elif word == "key":
@@ -62,7 +76,7 @@ def parse(script):
             parts = arg.split()
             if parts[0].lower() not in JOY:
                 sys.exit(f"cpcshot: unknown direction {parts[0]!r} (up down left right fire)")
-            n = int(parts[1]) if len(parts) > 1 else 16
+            n = count(parts[1] if len(parts) > 1 else "", 16)
             for _ in range(max(1, n // 8)):              # a tap is 4 frames down, 4 up
                 out.append(({"cmd": "key", "key": JOY[parts[0].lower()]}, 0))
             out.append(("wait typed", 8 * max(1, n // 8)))

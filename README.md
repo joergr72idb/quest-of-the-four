@@ -112,10 +112,12 @@ linker's map: `s__STACK` + `l__STACK` (e.g. `build/hello.map`). Data below &4000
 `make shot` is for checking a program without watching it (scripts, AI assistants): the emulator
 runs in real time with a hidden window and its command API on `127.0.0.1:API_PORT` (default 6128),
 `tools/cpcshot.py` types `CMD`, then `KEYS`, and after `FRAMES` frames (counted from `CMD`, 50 = 1 s)
-saves `build/shot.png`. `KEYS`: commands separated by `;` - `wait N` (frames), `type TEXT` (`\n` =
+saves `build/shot.png`. `KEYS`: commands separated by `;` - `wait N` (frames; `wait Nms`: milliseconds), `type TEXT` (`\n` =
 ENTER), `key NAME` (RETURN SPACE ESC DEL COPY TAB UP DOWN LEFT RIGHT F0-F9, a letter or digit, or an
 emulator key code such as `ControlLeft`), `joy DIR [N]` (up, down, left, right, fire: taps of the
-cursor keys and Ctrl, which the emulator's joystick emulation turns into joystick 0). It needs a
+cursor keys and Ctrl, which the emulator's joystick emulation turns into joystick 0; `N` in frames or
+as `Nms`). `wait`, `type`, `key` and `joy` are the key script core: they mean the same in every kit
+(`wait 500ms` is half a second everywhere). It needs a
 desktop session (the window is hidden, not absent). `make fastshot` uses the emulator's own `--shot`
 mode instead: no window at all, but as fast as it can, so a network program sees other timing.
 It also records the sound of the run to `build/shot.wav` (the emulator's `--wav`; it only works in
