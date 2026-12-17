@@ -75,7 +75,7 @@ run: quest.xex
 	cd $(DEV) && $(DEV)/opt/atari800/bin/atari800 -config atari800.cfg -kbdjoy0 -no-kbdjoy1 -xl -netsio $(NETSIO_PORT)
 
 shot: quest.xex
-	$(MAKE) -C $(DEV) shot XEX=$(abspath quest.xex) FRAMES=$(FRAMES) KEYS='$(KEYS)' \
+	$(MAKE) -C $(DEV) shot PROGRAM=$(abspath quest.xex) FRAMES=$(FRAMES) KEYS='$(KEYS)' \
 	  NETSIO_PORT=$(NETSIO_PORT) WEB_PORT=$(WEB_PORT)
 	mkdir -p build && cp $(DEV)/build/shot.png build/shot.png
 

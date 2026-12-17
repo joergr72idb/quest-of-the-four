@@ -59,10 +59,10 @@ quest.img: build/QUEST.EXE
 	mcopy -i $@ build/QUEST.EXE build/AUTORUN.BAT ::/
 
 run: quest.img
-	$(MAKE) -C $(DEV) run DISK=$(CURDIR)/quest.img
+	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/quest.img
 
 shot: quest.img
-	$(MAKE) -C $(DEV) shot DISK=$(CURDIR)/quest.img KEYS='$(KEYS)'
+	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/quest.img KEYS='$(KEYS)'
 	cp $(DEV)/build/shot.png $(DEV)/build/shot.txt build/
 
 clean:

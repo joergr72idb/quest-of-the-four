@@ -54,10 +54,10 @@ quest.d64: quest.prg
 	$(C1541) -silent -format "quest,01" d64 $@ -write quest.prg quest > /dev/null 2>&1
 
 run: quest.prg
-	$(MAKE) -C $(DEV) run PRG=$(CURDIR)/quest.prg
+	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/quest.prg
 
 shot: quest.prg
-	$(MAKE) -C $(DEV) shot PRG=$(CURDIR)/quest.prg FRAMES=$(FRAMES) KEYS='$(KEYS)'
+	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/quest.prg FRAMES=$(FRAMES) KEYS='$(KEYS)'
 	mkdir -p build && cp $(DEV)/build/shot.png $(DEV)/build/shot.txt build/
 
 clean:

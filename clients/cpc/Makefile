@@ -101,11 +101,11 @@ $(DSK): $(BIN)
 sd: QUEST.BIN
 	cp QUEST.BIN $(DEV)/m4sd/
 
-run: sd
-	$(MAKE) -C $(DEV) run
+run: QUEST.BIN
+	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/QUEST.BIN
 
-shot: sd
-	$(MAKE) -C $(DEV) shot CMD='RUN"QUEST"' FRAMES=$(FRAMES) KEYS='$(KEYS)'
+shot: QUEST.BIN
+	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/QUEST.BIN FRAMES=$(FRAMES) KEYS='$(KEYS)'
 	mkdir -p build && cp $(DEV)/build/shot.png build/
 
 $(OBJ):
