@@ -83,6 +83,10 @@ in the kit folder (`make -C` changes into the kit first).
 as `ok`, `MISSING` (with the command that fixes it) or `optional`. It fails (make exits non-zero) when
 something required is missing, so scripts and tools can test a kit before they use it.
 
+`SHOT_MS=ms` sets how long `make shot` runs, in milliseconds, the same way in every kit (for scripts
+and tools that drive several kits). Here it becomes frames from the moment `CMD` (or `RUN"NAME"`) is typed: 50 per second. Each kit keeps its own
+starting point, and `KEYS` keep their own syntax and units.
+
 On the CPC (the M4's SD card is the current drive):
 
 ```

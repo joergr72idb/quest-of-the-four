@@ -6,6 +6,7 @@
 #   make              build the samples: build/HELLOC.BIN, HELLOA.BIN, HELLO.BAS, DEMO.BIN + build/samples.dsk,
 #                     and copy them onto the emulated M4's SD card (m4sd/)
 #   make www          local test web server for the network samples (127.0.0.1:8765, samples/www)
+#   SHOT_MS=ms        how long make shot runs, in milliseconds (the unit every kit understands)
 #   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run          the emulator in a window, M4 on, SD card = m4sd/ (then: RUN"HELLOC")
 #   make shot CMD='RUN"HELLOC"' KEYS='wait 100; key SPACE'   run without a visible window in real time,
@@ -35,6 +36,17 @@ CPCSE     := $(DEV)/opt/cpcse
 M4SD      := $(DEV)/m4sd
 WWW_PORT  ?= 8765
 FRAMES    ?= 600
+# SHOT_MS=ms: how long make shot runs, in milliseconds - the unit all kits share; here
+# 50 frames per second, counted from the moment CMD is typed (FRAMES= still works and wins)
+SHOT_MS ?=
+ifneq ($(SHOT_MS),)
+ifneq ($(shell printf '%s' '$(SHOT_MS)' | grep -x '[0-9][0-9]*'),$(SHOT_MS))
+$(error SHOT_MS=$(SHOT_MS): a number of milliseconds, e.g. SHOT_MS=5000)
+endif
+ifeq ($(origin FRAMES),file)
+FRAMES := $(shell echo $$(( ($(SHOT_MS) * 50 + 500) / 1000 )))
+endif
+endif
 CMD       ?= RUN"HELLOC"
 # PROGRAM=file: see above; the copy on the SD card gets the name in capitals (AMSDOS)
 PROGRAM   ?=
