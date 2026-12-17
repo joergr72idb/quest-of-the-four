@@ -49,11 +49,12 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   becomes the connection, listening stops (CPCSyntaxError closes the listening fd on accept and binds to 127.0.0.1
   unless its LAN option is on). Tested through fujinet-network-cpc's T5 (two clients one after the other); not
   yet on a real M4.
-- Test server: `make www` (127.0.0.1:8765, samples/www). `build/logs/www.log` shows the requests that
+- Test server: `make www` (127.0.0.1:8765, samples/www). `make shot`/`fastshot` start it inside the recipe and stop
+  it at the end unless it ran before (WWW_WAS/WWW_END, 2026-12-17; tested: own, kept, failing). `build/logs/www.log` shows the requests that
   arrived - a quick way to verify network code without the screen.
 - Optional fujinet-network-cpc (GPL-3, our own repo): setup part `fujinet` clones it at `FNCPC_REV` into
   `src/fujinet-network-cpc` (not in the default run - the kit stays MIT); `make fujinet` builds
-  samples/fnhello.c -> FNHELLO.BIN. Test: `make shot CMD='RUN"FNHELLO"' FRAMES=600`, then `make stop`
+  samples/fnhello.c -> FNHELLO.BIN. Test: `make shot CMD='RUN"FNHELLO"' FRAMES=600`
   (two GET /hello.txt in www.log). Bump `FNCPC_REV` in both setup scripts together. Last bump 2026-11-17 to
   c7592dd (+ TCP server, translation, JSON; needs this kit's `m4_listen` and crt0 stack): FNHELLO checked as above on Debian 13.
 - macOS: `setup-macos.sh` applies `tools/patches/cpcse-hidden-window-no-vsync.patch` (2026-11-16): with
@@ -63,7 +64,10 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - **MCP (2026-12-09):** CPCSyntaxError v0.16.0 has its own MCP server (`--mcp`, Streamable HTTP
   127.0.0.1:6129/mcp, 23 tools, src/gui/devserver.cpp, docs/external-debugging.md). `make mcp` starts it with
   `--api`, M4, test server; `SYM=` loads a symbol file (`build/%.sym` from SDCC's .noi via tools/noi2sym.py:
-  `name EQU &addr`, the emulator's format). `.mcp.json` registers it as `cpcse`. Tool arguments: `addr` (not
+  `name EQU &addr`, the emulator's format). `.mcp.json` registers it as `cpcse` through tools/cpc_mcp.py (2026-12-17): a stdio bridge (stdlib only) that POSTs
+  each JSON-RPC line to the emulator and prints its reply - all eight kits speak stdio MCP now
+  (one transport for tools that drive several kits). The emulator has no sessions and answers plain JSON (202 for notifications); without it the bridge answers
+  initialize itself and every other request with "start make mcp". Tool arguments: `addr` (not
   address), `timeout_ms`; `type_text` wait=false when a breakpoint will hit (with wait=true it answers with an error when the
   machine stops, per the docs - not tested).
   SDCC (sdcccall 1) passes the first 16-bit argument in HL: checked at `_network_open` (HL -> the URL).

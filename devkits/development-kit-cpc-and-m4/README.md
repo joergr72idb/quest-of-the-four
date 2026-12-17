@@ -122,6 +122,9 @@ It also records the sound of the run to `build/shot.wav` (the emulator's `--wav`
 this mode). E.g. `ffmpeg -i build/shot.wav -lavfi showspectrumpic=s=1200x500 spec.png` shows the
 notes without listening.
 
+`make shot` and `make fastshot` clean up after themselves: the test web server they start is stopped
+at the end (also when the run fails); one that was running before keeps running.
+
 ## Debugging with an AI agent (MCP)
 
 CPCSyntaxError has its own [MCP](https://modelcontextprotocol.io) server. `make mcp` starts the
@@ -141,8 +144,12 @@ make mcp SYM=build/fnhello.sym              # C names for the debugger; MCP_HIDD
 | `SYM` | | a symbol file; `build/NAME.sym` is made from SDCC's `build/NAME.noi` (`tools/noi2sym.py`) |
 | `MCP_HIDDEN` | | `1`: the window is hidden, as in `make shot` |
 
-The kit's `.mcp.json` registers the server as `cpcse` for Claude Code started in this folder (it asks
-once whether to use it). Elsewhere: `claude mcp add --transport http cpcse http://127.0.0.1:6129/mcp`.
+The kit's `.mcp.json` registers it as `cpcse` for Claude Code started in this folder (it asks once
+whether to use it), through `tools/cpc_mcp.py`: a small stdio bridge to the emulator's HTTP server, so
+this kit speaks MCP over stdio like the other kits. It starts without the emulator and asks for
+`make mcp` until the emulator runs (`CPC_MCP_URL=http://127.0.0.1:PORT/mcp` with another `MCP_PORT`).
+Elsewhere: `claude mcp add cpcse -- python3 /path/to/kit/tools/cpc_mcp.py`, or straight to the emulator:
+`claude mcp add --transport http cpcse http://127.0.0.1:6129/mcp`.
 The emulator has to be running (`make mcp`) before the agent uses the tools. Both servers listen on
 127.0.0.1 only.
 
