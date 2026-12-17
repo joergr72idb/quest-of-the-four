@@ -202,6 +202,16 @@ tune and the temperature in Celle, fetched live over the network - each made wit
 - Real hardware: [docs/base64a.md](docs/base64a.md) is a parts list and bring-up plan for a FujiNet
   on a Base 64A, an Apple II Plus clone (SmartPort via softSP + a Disk II controller). Not tested yet.
 
+## The kit for tools: `retrokit.json`
+
+`retrokit.json` describes this kit for scripts and tools that drive several kits the same way
+(format version 0.1): the machine and its screen, the languages and network library, the setup
+script and its parts, the program formats and how a program is given (`PROGRAM=`), the commands
+(`make check`, `make`, `make run`, `make shot`, `make mcp`, `make stop`), what a shot writes and how
+long it runs (`SHOT_MS=`), the key script commands (with the core `wait Nms`, `type`, `key`, `joy`
+that every kit understands), the MCP server and the ports. In a command, `{file}`, `{ms}` and
+`{keys}` stand for the values a tool fills in. Every kit of the family has one in its top folder.
+
 ## The other kits
 
 The same kind of kit - toolchain, emulator, headless `make shot` and an MCP server for AI agents - for other machines:

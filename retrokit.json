@@ -1,0 +1,58 @@
+{
+  "retrokit": "0.1",
+  "kit": "development-kit-apple2-and-fujinet",
+  "machine": "apple2",
+  "name": "Apple II (//e enhanced)",
+  "cpu": "65C02",
+  "screen": { "columns": 40, "rows": 24, "other_modes": ["80x24 (80-column card)"] },
+  "languages": [
+    { "id": "c",   "tool": "cc65 (cl65 -t apple2enh -C apple2enh-system.cfg: a ProDOS SYS file)" },
+    { "id": "asm", "tool": "ca65" }
+  ],
+  "network": {
+    "hardware": "fujinet",
+    "emulated_by": "FujiNet built into FujiNet Go Apple II (SmartPort over SLIP)",
+    "library": { "include": "opt/fujinet-lib", "lib": "opt/fujinet-lib/fujinet-apple2-*.lib" }
+  },
+  "emulator": "FujiNet Go Apple II (AppleWin core)",
+  "roms": [],
+  "system_files": [
+    { "file": "opt/prodos/PRODOS", "what": "ProDOS 2.4.3, fetched by the setup; no licence statement: never ship it or a disk with it" }
+  ],
+  "setup": {
+    "linux": "tools/setup-linux.sh",
+    "macos": "tools/setup-macos.sh",
+    "parts": ["cc65", "fujinet-lib", "cadius", "prodos", "fngo"]
+  },
+  "program": {
+    "formats": ["po"],
+    "give_as": { "variable": "PROGRAM", "value": "{file}", "old_variable": "DISK",
+                 "kit_does": "copies the disk to the emulated FujiNet's SD card and boots it (CONFIG off)",
+                 "note": "a ProDOS boot disk: the first *.SYSTEM file starts by itself" }
+  },
+  "commands": {
+    "check": "make check",
+    "build": "make",
+    "run":   "make run PROGRAM={file}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
+    "mcp":   "make mcp PROGRAM={file}",
+    "stop":  null
+  },
+  "shot": {
+    "outputs": ["build/shot.png", "build/shot.txt", "build/shot.wav", "build/shot.fujinet.log"],
+    "shot_ms": { "variable": "SHOT_MS", "becomes": "FRAMES = ms x 60 / 1000" },
+    "fps": 60,
+    "frames_mean": "emulated frames from power-on (the emulator runs at real speed)",
+    "keys": ["wait N", "type TEXT", "key NAME [N]", "joy DIR [N]", "button B [N]"],
+    "key_core": {"wait": "wait Nms", "bare_wait": "frames", "joy": "paddles as a joystick, fire = button 0"},
+    "needs": [],
+    "after": null,
+    "extra": "PEEK=addr:len [PEEK_EVERY=N] prints memory at the end / every N frames"
+  },
+  "mcp": { "name": "apple2", "transport": "stdio", "command": "python3 tools/a2_mcp.py", "started_by": "make mcp" },
+  "ports": {
+    "fixed_1985":  { "default": 1985,  "proto": "tcp", "what": "emulator <-> FujiNet (SmartPort over SLIP), 127.0.0.1, cannot be changed" },
+    "fixed_64001": { "default": 64001, "proto": "tcp", "what": "FujiNet web UI, 127.0.0.1, cannot be changed" }
+  },
+  "limits_note": "make run (the GUI) cannot be driven from outside: use shot or mcp for checks"
+}
