@@ -110,7 +110,14 @@ git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git
 git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb/fujinet-network-cpc.git main --squash
 ```
 
-The DOS, QL and ZX clients use kits that are private for now ([development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) plus a network driver for the QL, [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) plus [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum) for the Spectrum), so they cannot be built by others yet; their READMEs list what else is still missing. They are guests in the server: a PC, QL or Spectrum takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
+The DOS, QL and ZX clients use the kits [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) and [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) (public), but the QL client also needs a network driver and the Spectrum client [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum), which are private for now, so those two cannot be built by others yet; their READMEs list what else is still missing. They are guests in the server: a PC, QL or Spectrum takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
+
+`retroworkbench.json` lists the eight clients for tools that build and test several machines at
+once (the Retro Workbench format 0.1): per machine the client folder, `make`, the program file the
+kit gets as `PROGRAM=`, and the shot length. The Atari ST and QL clients use their own `make shot`
+(the serial bridge, the QL network driver), the others the kit's. A test of all eight in one go:
+start a server with `--hold 1` (so a seat is free again as soon as one client's shot ends), then
+build and shoot every client one after another.
 
 ## Thank you
 
