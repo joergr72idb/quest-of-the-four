@@ -68,7 +68,11 @@ make stop                      # stops this kit's FujiNet-PC
 make shot                      # headless run, no window: last frame -> build/shot.png (needs ffmpeg)
 make shot XEX=my.xex FRAMES=900 KEYS='wait 300; type Hello; key RETURN; joy up+fire 20'
 make mcp                       # FujiNet-PC + atari800 for an AI agent (see "Debugging with an AI agent")
+make shot PROGRAM=/path/to/my.xex   # PROGRAM= = XEX=, the name all kits share
 ```
+
+`PROGRAM=file` names the program for `run`, `shot` and `mcp` the same way in every kit (the Atari, C64 and CPC kits so far), for scripts and tools that drive several kits; here it is the same as `XEX=` (if both are given, `XEX=` wins). Use an absolute path when the
+program is not in the kit folder (`make -C` changes into the kit first).
 
 `make shot` is for checking a program without watching it (scripts, AI assistants): atari800 runs
 without a window for `FRAMES` frames (default 600 = 12 s PAL), presses the keys in `KEYS` at their
@@ -213,6 +217,20 @@ export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 The folder layout under `opt/` matches the `atari-dev` folder the [Berlin Blues BBS](https://github.com/joergr72idb/atari-fujinet-berlin-blues-bbs) expects
 (`make DEV=../development-kit-atari-xl-and-fujinet`).
 
+## The other kits
+
+The same kind of kit - toolchain, emulator, headless `make shot` and an MCP server for AI agents - for other machines:
+
+| Kit | Built on |
+|---|---|
+| [Commodore 64 and FujiNet](https://github.com/joergr72idb/development-kit-c64-and-fujinet) | cc65, fujinet-lib, VICE with FujiNet |
+| [Amstrad CPC and the M4 board](https://github.com/joergr72idb/development-kit-cpc-and-m4) | SDCC, RASM, CPCSyntaxError with M4 |
+| [Apple II and FujiNet](https://github.com/joergr72idb/development-kit-apple2-and-fujinet) | cc65, fujinet-lib, FujiNet Go Apple II |
+| [Atari ST and STinG](https://github.com/joergr72idb/development-kit-atari-st-and-sting) | GCC (m68k-atari-mintelf), Hatari, EmuTOS |
+| [IBM PC/AT and FujiNet](https://github.com/joergr72idb/development-kit-pc-and-fujinet) | Open Watcom, fujinet-lib, 86Box |
+| [Sinclair QL (FujiNet planned)](https://github.com/joergr72idb/development-kit-ql-and-fujinet) | C68, vasm, sQLux |
+| [ZX Spectrum and the Spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) | z88dk, Fuse |
+
 ## Built on the work of others
 
 This kit is only glue: setup scripts that download and build other people's software at fixed
@@ -232,3 +250,22 @@ contributors!**
 [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), [CMake](https://github.com/Kitware/CMake),
 [pkgconf](https://github.com/pkgconf/pkgconf), [GNU Autoconf](https://www.gnu.org/software/autoconf/) and
 [Automake](https://www.gnu.org/software/automake/).
+
+## Build your own reference library
+
+The manuals of the time - programmer's references, technical guides, ROM listings, the
+datasheets of the chips - are the best source for registers, addresses, timings and ROM or
+operating system calls: better than memory, and much better than an AI's guess. This repository
+cannot ship them, because most are still under copyright. **Everyone has to build their own
+library.** Many Atari 8-bit books and manuals are scanned on the Internet Archive
+([archive.org](https://archive.org)); check the rights for each one before you download it.
+
+Keep the PDFs next to the repositories, outside git, for example `../reference/<machine>/`, with a
+text version of each (OCR, e.g. `ocrmypdf` and `pdftotext`) so that `grep` finds a register in
+seconds. This repository's `CLAUDE.md` tells an AI agent to search that folder before it states a
+hardware fact, and to name book and page; without the folder it says so instead of guessing.
+
+## Licence
+
+The kit's own files (scripts, samples, Makefile, tools): MIT, see [LICENSE](LICENSE). Each part it
+builds keeps its own licence. `tools/atari800-kit.patch` changes atari800 and is under atari800's licence (GPL-2.0). fujinet-lib is GPL-3.0: keep that in mind when you give away a program linked with it.
