@@ -7,14 +7,16 @@
  *   a2shot CONFIG_DIR DATA_DIR RUNTIME_SRC FRAMES 'SCRIPT' OUT_PREFIX [DISK_NAME]
  *
  * SCRIPT: commands separated by ';', one after another from power-on (60 frames = 1 s):
- *   wait N            nothing pressed for N frames
- *   type TEXT         types TEXT, each key 3 frames down and 3 up
- *   key NAME [N]      RETURN ESC TAB BACKSPACE DELETE UP DOWN LEFT RIGHT SPACE, a character,
+ *   wait N            nothing pressed for N frames (wait Nms: N milliseconds)
+ *   type TEXT         types TEXT, each key 3 frames down and 3 up; \\n is RETURN
+ *   key NAME [N]      RETURN ENTER ESC TAB BACKSPACE DELETE UP DOWN LEFT RIGHT SPACE, a character,
  *                     or CTRL-x; held N frames (default 3), then 3 up
  *   joy DIR [N]       paddles 0/1 as a joystick: left right up down upleft ... center; held N
- *                     frames (default 10), then centred
+ *                     frames (default 10), then centred; fire = button 0
  *   button B [N]      paddle button 0 (Open Apple) or 1 (Closed Apple), N frames (default 10)
  *   reset [cold]      Ctrl-Reset (cold: power cycle)
+ * Every N may be given in milliseconds too (joy up 200ms). wait, type, key and joy are the key script
+ * core: they mean the same in every kit of the family (wait 500ms is half a second everywhere).
  *
  * It links FujiNet Go's GPL-3.0-or-later session library, so the a2shot binary is GPL-3 too.
  */
@@ -123,7 +125,7 @@ static int shifted(int c)
 static void key_named(const char *name, int n)
 {
     static const struct { const char *name; uint32_t sym; uint32_t ch; } k[] = {
-        { "RETURN", XK_RETURN, 0 }, { "ESC", XK_ESCAPE, 0 }, { "TAB", XK_TAB, 0 },
+        { "RETURN", XK_RETURN, 0 }, { "ENTER", XK_RETURN, 0 }, { "ESC", XK_ESCAPE, 0 }, { "TAB", XK_TAB, 0 },
         { "BACKSPACE", XK_BACKSP, 0 }, { "DELETE", XK_DELETE, 0 }, { "LEFT", XK_LEFT, 0 },
         { "RIGHT", XK_RIGHT, 0 }, { "UP", XK_UP, 0 }, { "DOWN", XK_DOWN, 0 },
         { "SPACE", ' ', ' ' },
@@ -158,31 +160,47 @@ static void joy(const char *dir, int n)
     die("unknown direction: ", dir);
 }
 
+/* "N" frames or "Nms" milliseconds (60 frames a second); dflt when empty */
+static int frames_of(const char *a, int dflt)
+{
+    char *unit;
+    long n;
+    if (!*a) return dflt;
+    n = strtol(a, &unit, 10);
+    if (unit == a || (*unit && strcmp(unit, "ms") != 0)) die("not a number of frames or ms: ", a);
+    return *unit ? (int)((n * 60 + 500) / 1000) : (int)n;
+}
+
+static void button(int b, int n)
+{
+    wait_until(cursor);
+    if (!dry) apple2session_paddle_button(S, b, 1);
+    cursor += n;
+    wait_until(cursor);
+    if (!dry) apple2session_paddle_button(S, b, 0);
+    cursor += 3;
+}
+
 static void run_script(char *script)
 {
     for (char *cmd = strtok(script, ";"); cmd; cmd = strtok(NULL, ";")) {
         while (*cmd == ' ') cmd++;
         if (!*cmd) continue;
-        char word[16] = "", a1[64] = "";
-        int n = -1;
+        char word[16] = "", a1[64] = "", a2[16] = "";
         if (strncmp(cmd, "type ", 5) == 0) {
-            for (const char *p = cmd + 5; *p; p++)
+            for (const char *p = cmd + 5; *p; p++) {
+                if (p[0] == '\\' && p[1] == 'n') { press(XK_RETURN, 0, 0, 0, 3); p++; continue; }
                 press((unsigned char)*p, (unsigned char)*p, 0, shifted(*p), 3);
+            }
             continue;
         }
-        sscanf(cmd, "%15s %63s %d", word, a1, &n);
-        if (strcmp(word, "wait") == 0)        cursor += atoi(a1);
-        else if (strcmp(word, "key") == 0)    key_named(a1, n > 0 ? n : 3);
-        else if (strcmp(word, "joy") == 0)    joy(a1, n > 0 ? n : 10);
-        else if (strcmp(word, "button") == 0) {
-            int b = atoi(a1);
-            wait_until(cursor);
-            if (!dry) apple2session_paddle_button(S, b, 1);
-            cursor += n > 0 ? n : 10;
-            wait_until(cursor);
-            if (!dry) apple2session_paddle_button(S, b, 0);
-            cursor += 3;
-        } else if (strcmp(word, "reset") == 0) {
+        sscanf(cmd, "%15s %63s %15s", word, a1, a2);
+        if (strcmp(word, "wait") == 0)        cursor += frames_of(a1, 0);
+        else if (strcmp(word, "key") == 0)    key_named(a1, frames_of(a2, 3));
+        else if (strcmp(word, "joy") == 0 && strcasecmp(a1, "fire") == 0) button(0, frames_of(a2, 10));
+        else if (strcmp(word, "joy") == 0)    joy(a1, frames_of(a2, 10));
+        else if (strcmp(word, "button") == 0) button(atoi(a1), frames_of(a2, 10));
+        else if (strcmp(word, "reset") == 0) {
             wait_until(cursor);
             if (!dry) apple2session_reset(S, strcmp(a1, "cold") == 0);
             cursor += 3;

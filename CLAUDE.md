@@ -19,6 +19,9 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   (unshifted letters come out upper case, Shift gives lower case): `type` sends lower case with Shift. The text dump
   shows MouseText line characters as letters (e.g. "S"). Ports 1985/64001 are fixed (refuses while make run is open).
   60 frames = 1 s; ProDOS + a SYS file from the SD card are up after ~400 frames.
+- Key script core (2026-12-17): a2shot.c takes N or Nms everywhere (60 fps), `\n` in type, ENTER, `joy fire` =
+  button 0. Test without a disk: `reset` lands in the Monitor (`*`), CTRL-B + RETURN = Applesoft cold start (CTRL-C,
+  warm, fell back to the Monitor); `1 IF PEEK(49249) < 128 THEN 1` waits for button 0.
 - `make shot` also writes build/shot.wav (a2shot pulls apple2session_render_audio in a thread; with
   enable_audio=0 the core still fills its buffer). `PEEK=addr:len` [+ `PEEK_EVERY=N`] prints memory at the
   end / every N frames (apple2debug_read) - addresses from the map file; recompute after every change of BSS.
