@@ -38,6 +38,8 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   A key script splits on ';' - a typed ';' is `key SEMICOLON`. a2ctl waits up to 5 s for the ports (a just
   closed a2ctl's FujiNet still holds them). Text dump: ALTCHAR on = $40-$5F MouseText ('-'), $60-$7F inverse
   lower case (the switch from apple2debug_io_state).
+- `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
+  keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 
 ## Reference library (local, never in git)
 
