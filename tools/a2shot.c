@@ -212,7 +212,8 @@ static void run_script(char *script)
 static void png_chunk(FILE *f, const char *type, const unsigned char *d, uint32_t n)
 {
     unsigned char hdr[8] = { n >> 24, n >> 16, n >> 8, n, type[0], type[1], type[2], type[3] };
-    uLong crc = crc32(crc32(0, hdr + 4, 4), d, n);
+    uLong crc = crc32(0, hdr + 4, 4);
+    if (n) crc = crc32(crc, d, n);     /* zlib's crc32() gives 0 for a NULL buffer: IEND had CRC 0 */
     unsigned char c[4] = { crc >> 24, crc >> 16, crc >> 8, crc };
     fwrite(hdr, 1, 8, f); fwrite(d, 1, n, f); fwrite(c, 1, 4, f);
 }
