@@ -3,6 +3,7 @@
 # All tools live in opt/ (built by tools/setup-macos.sh or tools/setup-linux.sh).
 #
 #   make              the demo sample: build/demo.po (ProDOS boot disk with DEMO.SYSTEM)
+#   SHOT_MS=ms        how long make shot runs, in milliseconds (the unit every kit understands)
 #   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run DISK=path/to/disk.po   put a disk image on the emulated FujiNet's SD card, start the emulator
 #   make run                        just start the emulator (it boots into FujiNet's CONFIG)
@@ -101,6 +102,17 @@ FNGO_LIBS := $(addprefix $(FNGO_B)/core/,libapple2session.a applewin-libretro/ap
              applewin-minizip/libminizip.a applewin-resource/libapple2roms.a applewin-libwindows/libwindows.a)
 SDL3_LIBS ?= $(shell pkg-config --libs sdl3 2>/dev/null || echo -lSDL3)
 FRAMES    ?= 900
+# SHOT_MS=ms: how long make shot runs, in milliseconds - the unit all kits share; here
+# 60 frames per second, counted from power-on (FRAMES= still works and wins)
+SHOT_MS ?=
+ifneq ($(SHOT_MS),)
+ifneq ($(shell printf '%s' '$(SHOT_MS)' | grep -x '[0-9][0-9]*'),$(SHOT_MS))
+$(error SHOT_MS=$(SHOT_MS): a number of milliseconds, e.g. SHOT_MS=5000)
+endif
+ifeq ($(origin FRAMES),file)
+FRAMES := $(shell echo $$(( ($(SHOT_MS) * 60 + 500) / 1000 )))
+endif
+endif
 KEYS      ?=
 SHOT_DATA := $(DEV)/build/shot-data
 
