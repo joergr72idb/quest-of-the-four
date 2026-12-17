@@ -90,10 +90,13 @@ every N frames while it runs - e.g. a program's frame counter or the state of it
 (`PEEK=5AFB:1 make shot ...`; the addresses are in the program's map file).
 
 Without `DISK` it stays in CONFIG. `KEYS`: commands separated by `;`, one after another from
-power-on - `wait N` (frames), `type TEXT` (arrives as written, upper and lower case), `key NAME [N]`
-(RETURN ESC TAB BACKSPACE DELETE UP DOWN LEFT RIGHT SPACE, a character, `CTRL-x`), `joy DIR [N]`
-(the paddles as a joystick: left, right, up, down, upleft, ..., center), `button 0|1 [N]` (Open /
-Closed Apple), `reset [cold]`. The script is checked before the emulator starts.
+power-on - `wait N` (frames, 60 a second; `wait Nms`: milliseconds), `type TEXT` (arrives as written,
+upper and lower case; `\n` is RETURN), `key NAME [N]` (RETURN ENTER ESC TAB BACKSPACE DELETE UP DOWN
+LEFT RIGHT SPACE, a character, `CTRL-x`), `joy DIR [N]` (the paddles as a joystick: left, right, up,
+down, upleft, ..., center; `fire` = button 0), `button 0|1 [N]` (Open / Closed Apple), `reset [cold]`;
+every `N` in frames or as `Nms`. The script is checked before the emulator starts. `wait`, `type`,
+`key` and `joy` are the key script core: they mean the same in every kit (`wait 500ms` is half a
+second everywhere).
 
 It is `tools/a2shot.c`, a small program on FujiNet Go's own session library (built by the setup
 script in `build/fngo`; the a2shot binary is GPL-3 like it). It has its own settings and SD card in
