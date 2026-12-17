@@ -27,7 +27,9 @@ FNLIBA  := $(wildcard $(FNLIB)/fujinet-atari-*.lib)
 FUJINET := $(DEV)/opt/fujinet-pc
 NETSIO_PORT ?= 9997
 WEB_PORT    ?= 8000
-FRAMES  ?= 900
+# SHOT_MS: how long make shot runs, in milliseconds (the kits' common unit); FRAMES= still works and wins
+SHOT_MS ?= 18000
+FRAMES  ?=
 KEYS    ?=
 export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 
@@ -75,7 +77,7 @@ run: quest.xex
 	cd $(DEV) && $(DEV)/opt/atari800/bin/atari800 -config atari800.cfg -kbdjoy0 -no-kbdjoy1 -xl -netsio $(NETSIO_PORT)
 
 shot: quest.xex
-	$(MAKE) -C $(DEV) shot PROGRAM=$(abspath quest.xex) FRAMES=$(FRAMES) KEYS='$(KEYS)' \
+	$(MAKE) -C $(DEV) shot PROGRAM=$(abspath quest.xex) $(if $(FRAMES),FRAMES=$(FRAMES),SHOT_MS=$(SHOT_MS)) KEYS='$(KEYS)' \
 	  NETSIO_PORT=$(NETSIO_PORT) WEB_PORT=$(WEB_PORT)
 	mkdir -p build && cp $(DEV)/build/shot.png build/shot.png
 

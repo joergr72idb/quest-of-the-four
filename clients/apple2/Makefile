@@ -17,7 +17,9 @@ FNLIBA  := $(wildcard $(FNLIB)/fujinet-apple2-*.lib)
 CADIUS  := $(DEV)/opt/cadius/cadius
 PRODOS  := $(DEV)/opt/prodos/PRODOS
 BOOT    := $(DEV)/opt/prodos/bootblocks.bin
-FRAMES  ?= 1800
+# SHOT_MS: how long make shot runs, in milliseconds (the kits' common unit); FRAMES= still works and wins
+SHOT_MS ?= 30000
+FRAMES  ?=
 KEYS    ?=
 export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 
@@ -58,7 +60,7 @@ quest.po: build/QUEST.SYSTEM $(PRODOS) $(BOOT)
 	dd if=$(BOOT) of=$@ bs=1024 count=1 conv=notrunc 2>/dev/null
 
 shot: quest.po
-	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/quest.po FRAMES=$(FRAMES) KEYS='$(KEYS)'
+	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/quest.po $(if $(FRAMES),FRAMES=$(FRAMES),SHOT_MS=$(SHOT_MS)) KEYS='$(KEYS)'
 	mkdir -p build && cp $(DEV)/build/shot.png $(DEV)/build/shot.txt build/
 
 clean:

@@ -20,7 +20,10 @@ DEV     ?= $(abspath $(if $(wildcard ../../devkits/$(KIT)/opt),../../devkits/$(K
 FNQL    ?= $(abspath ../../../fujinet-ql)
 QCC     := $(DEV)/opt/xtc68/bin/qcc
 export PATH := $(DEV)/opt/xtc68/bin:$(PATH)
-FRAMES  ?= 3000
+# SHOT_MS: how long make shot runs, in milliseconds (the kits' common unit: 50 emulated frames per
+# second); FRAMES= still works and wins
+SHOT_MS ?= 60000
+FRAMES  ?= $(shell echo $$(( ($(SHOT_MS) * 50 + 500) / 1000 )))
 KEYS    ?=
 
 SERVER  ?= 127.0.0.1

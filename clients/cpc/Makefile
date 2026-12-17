@@ -21,7 +21,9 @@ NET     ?= m4
 SDCC    := $(if $(filter Darwin,$(shell uname -s)),$(shell brew --prefix sdcc 2>/dev/null)/bin/sdcc,$(shell command -v sdcc 2>/dev/null))
 SDASZ80 := $(dir $(SDCC))sdasz80
 IDSK    := $(DEV)/opt/idsk/iDSK
-FRAMES  ?= 1500
+# SHOT_MS: how long make shot runs, in milliseconds (the kits' common unit); FRAMES= still works and wins
+SHOT_MS ?= 30000
+FRAMES  ?=
 KEYS    ?=
 
 SERVER  ?= 127.0.0.1
@@ -105,7 +107,7 @@ run: QUEST.BIN
 	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/QUEST.BIN
 
 shot: QUEST.BIN
-	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/QUEST.BIN FRAMES=$(FRAMES) KEYS='$(KEYS)'
+	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/QUEST.BIN $(if $(FRAMES),FRAMES=$(FRAMES),SHOT_MS=$(SHOT_MS)) KEYS='$(KEYS)'
 	mkdir -p build && cp $(DEV)/build/shot.png build/
 
 $(OBJ):

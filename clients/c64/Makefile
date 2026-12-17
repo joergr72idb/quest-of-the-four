@@ -15,7 +15,9 @@ CL65    := $(DEV)/opt/cc65/bin/cl65
 FNLIB   := $(DEV)/opt/fujinet-lib
 FNLIBA  := $(wildcard $(FNLIB)/fujinet-c64-*.lib)
 C1541   := $(DEV)/opt/vice/bin/c1541
-FRAMES  ?= 1500
+# SHOT_MS: how long make shot runs, in milliseconds (the kits' common unit); FRAMES= still works and wins
+SHOT_MS ?= 30000
+FRAMES  ?=
 KEYS    ?=
 export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 
@@ -57,7 +59,7 @@ run: quest.prg
 	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/quest.prg
 
 shot: quest.prg
-	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/quest.prg FRAMES=$(FRAMES) KEYS='$(KEYS)'
+	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/quest.prg $(if $(FRAMES),FRAMES=$(FRAMES),SHOT_MS=$(SHOT_MS)) KEYS='$(KEYS)'
 	mkdir -p build && cp $(DEV)/build/shot.png $(DEV)/build/shot.txt build/
 
 clean:

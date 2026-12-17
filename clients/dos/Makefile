@@ -58,11 +58,14 @@ quest.img: build/QUEST.EXE
 	mformat -C -f 1200 -v QUEST -i $@ ::
 	mcopy -i $@ build/QUEST.EXE build/AUTORUN.BAT ::/
 
+# SHOT_MS=ms: the AT runs that much emulated time more after the keys (the kits' common unit)
+SHOT_MS ?=
+
 run: quest.img
 	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/quest.img
 
 shot: quest.img
-	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/quest.img KEYS='$(KEYS)'
+	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/quest.img KEYS='$(KEYS)' $(if $(SHOT_MS),SHOT_MS=$(SHOT_MS))
 	cp $(DEV)/build/shot.png $(DEV)/build/shot.txt build/
 
 clean:

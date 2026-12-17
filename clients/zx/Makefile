@@ -6,7 +6,7 @@
 #   make                              quest.tap for the server 127.0.0.1:6540, the same computer
 #   make SERVER=192.168.1.5           another server; for a real Spectrum: the server's LAN address
 #   make run                          the kit's Fuse in a window, 48K + Spectranet, quest.tap loaded
-#   make shot KEYS='wait 200; key 8' FRAMES=600   no window, last screen -> build/shot.png/.txt
+#   make shot KEYS='wait 200; key 8' SHOT_MS=12000   no window, last screen -> build/shot.png/.txt
 #
 # On the Spectrum (with the Spectranet configured): LOAD "" and play the tape - or put quest.tap
 # on a TNFS server and load it through the Spectranet.
@@ -22,7 +22,10 @@ PORT    ?= 6540
 NAME    ?= ZX
 THEME   ?= aetheria
 TILES   := ../../themes/$(THEME)/tiles.txt
-FRAMES  ?= 600
+# SHOT_MS: how long make shot runs, in milliseconds (the kits' common unit: 50 frames per second
+# after the tape has loaded); FRAMES= still works and wins
+SHOT_MS ?= 12000
+FRAMES  ?= $(shell echo $$(( ($(SHOT_MS) * 50 + 500) / 1000 )))
 KEYS    ?=
 
 OBJ     := build

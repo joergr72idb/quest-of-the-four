@@ -9,7 +9,7 @@
 #                                     (joystick = cursor keys + right Ctrl, or the keyboard's arrows)
 #                                     (echo "hatari-shortcut screenshot" > build/hatari.fifo: a
 #                                     screenshot of the window -> build/grab*.png)
-#   make shot SECONDS=30 KEYS='...'   the same without a window, screenshot -> build/shot.png
+#   make shot SHOT_MS=30000 KEYS='...'   the same without a window, screenshot -> build/shot.png
 #
 # Start the server first: python3 server/quest_server.py (from the root of this repository).
 # A real ST: copy build/QUEST.TOS to it, connect the serial port to the PC (null modem or
@@ -37,7 +37,10 @@ endif
 PORT    ?= 6540
 NAME    ?= ATARIST
 THEME   ?= aetheria
-SECONDS ?= 30
+# SHOT_MS: how long make shot runs, in milliseconds (the kits' common unit; rounded up to whole
+# seconds); SECONDS= still works and wins
+SHOT_MS ?= 30000
+SECONDS ?= $(shell echo $$(( ($(SHOT_MS) + 999) / 1000 )))
 KEYS    ?=
 
 OBJ     := $(if $(filter sting,$(NET)),build-sting,build)
