@@ -68,3 +68,11 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   machine stops, per the docs - not tested).
   SDCC (sdcccall 1) passes the first 16-bit argument in HL: checked at `_network_open` (HL -> the URL).
   Decided with the user: no own MCP server for now (the kit add-on `make mcp` instead).
+
+## Reference library (local, never in git)
+
+- Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference
+  library first: `cd ../reference && _tools/find.sh PATTERN cpc` (CPC books). Name the source with book
+  and PDF page (e.g. "Programmierlexikon für den Atari ST p.90"). The text is OCR: check hex values
+  and tables on the PDF page itself. If the library is missing (another computer) or has nothing,
+  say so instead of guessing.

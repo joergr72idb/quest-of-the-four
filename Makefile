@@ -16,6 +16,9 @@
 #                     command API on API_PORT, M4 on, test web server started: for AI agents (breakpoints,
 #                     memory, registers, screen). SYM=build/fnhello.sym gives the debugger the C names;
 #                     MCP_HIDDEN=1 hides the window. See README, "Debugging with an AI agent (MCP)"
+#   PROGRAM=path      a program of your own (.BIN or .BAS, AMSDOS name of at most 8 characters) for run,
+#                     shot, fastshot and mcp: copied onto the M4 SD card (m4sd/, name in capitals), and shot/
+#                     fastshot type RUN"NAME" unless CMD is given - the name every kit understands
 #   make stop         stops the test web server
 #   make fujinet      optional: build/FNHELLO.BIN with fujinet-network-cpc (FujiNet's fujinet-lib
 #                     network API on the M4; fetch it first: tools/setup-linux.sh|setup-macos.sh fujinet)
@@ -32,6 +35,15 @@ M4SD      := $(DEV)/m4sd
 WWW_PORT  ?= 8765
 FRAMES    ?= 600
 CMD       ?= RUN"HELLOC"
+# PROGRAM=file: see above; the copy on the SD card gets the name in capitals (AMSDOS)
+PROGRAM   ?=
+PROG_FILE := $(shell printf '%s' '$(notdir $(PROGRAM))' | tr a-z A-Z)
+PROG_NAME := $(basename $(PROG_FILE))
+ifneq ($(PROGRAM),)
+ifeq ($(origin CMD),file)
+CMD       := RUN"$(PROG_NAME)"
+endif
+endif
 # fujinet-network-cpc (optional, GPL-3.0-or-later): fetched by the setup script's "fujinet" part,
 # or point it at your own copy
 FNCPC     ?= $(DEV)/src/fujinet-network-cpc
@@ -45,7 +57,7 @@ CPCSE_ENV := CPCSE_HOME=$(DEV)/build/cpcse-home
 
 OBJ       := build/obj
 
-.PHONY: all sd www run shot fastshot mcp stop clean fujinet fncheck
+.PHONY: all sd www run shot fastshot mcp stop clean fujinet fncheck program
 
 all: build/HELLOC.BIN build/HELLOA.BIN build/HELLO.BAS build/DEMO.BIN build/samples.dsk sd
 
@@ -142,13 +154,23 @@ www: | $(OBJ)
 build/cpcse-home/cpcse.ini: | $(OBJ)
 	printf 'm4=1\nm4net=1\nm4folder=%s\nkeymapping=pc\n' "$(M4SD)" > $@
 
-run: all www build/cpcse-home/cpcse.ini
+# PROGRAM=file onto the SD card (nothing to do without PROGRAM)
+program: | $(OBJ)
+ifneq ($(PROGRAM),)
+	@test -f '$(PROGRAM)' || { echo "PROGRAM=$(PROGRAM): no such file"; exit 1; }
+	@case '$(suffix $(PROG_FILE))' in .BIN|.BAS) ;; *) echo "PROGRAM=$(PROGRAM): only .BIN or .BAS files"; exit 1;; esac
+	@test $$(printf '%s' '$(PROG_NAME)' | wc -c) -le 8 || { echo "PROGRAM=$(PROGRAM): AMSDOS names have at most 8 characters"; exit 1; }
+	mkdir -p $(M4SD)
+	cp '$(PROGRAM)' $(M4SD)/$(PROG_FILE)
+endif
+
+run: all program www build/cpcse-home/cpcse.ini
 	cd $(CPCSE) && $(CPCSE_ENV) ./cpcse --roms $(CPCSE)/roms
 
 # real time with a hidden window, driven through the emulator's command API (tools/cpcshot.py)
 KEYS      ?=
 API_PORT  ?= 6128
-shot: all www build/cpcse-home/cpcse.ini | $(OBJ)
+shot: all program www build/cpcse-home/cpcse.ini | $(OBJ)
 	rm -f build/shot.png
 	python3 -I tools/cpcshot.py $(API_PORT) $(FRAMES) '$(CMD)\n' '$(KEYS)' $(DEV)/build/shot.png -- \
 	  sh -c 'cd $(CPCSE) && exec env $(CPCSE_ENV) ./cpcse --roms $(CPCSE)/roms "$$@"' cpcse
@@ -158,7 +180,7 @@ shot: all www build/cpcse-home/cpcse.ini | $(OBJ)
 MCP_PORT   ?= 6129
 MCP_HIDDEN ?=
 SYM        ?=
-mcp: all www build/cpcse-home/cpcse.ini $(if $(SYM),$(SYM))
+mcp: all program www build/cpcse-home/cpcse.ini $(if $(SYM),$(SYM))
 	cd $(CPCSE) && $(CPCSE_ENV) $(if $(MCP_HIDDEN),CPCSE_HIDDEN_WINDOW=1) ./cpcse --roms $(CPCSE)/roms \
 	  --mcp=$(MCP_PORT) --api=$(API_PORT) $(if $(SYM),--symbols $(abspath $(SYM)))
 
@@ -167,7 +189,7 @@ build/%.sym: build/%.noi
 	python3 -I tools/noi2sym.py $< $@
 
 # headless and as fast as it can: the shot mode finds its ROMs only in the current folder, hence the cd
-fastshot: all www | $(OBJ)
+fastshot: all program www | $(OBJ)
 	cd $(CPCSE) && $(CPCSE_ENV) ./cpcse --shot $(DEV)/build/shot.bmp --model cpc6128 \
 	  --frames $(FRAMES) --m4 $(M4SD) --type '$(CMD)\n' --wav $(DEV)/build/shot.wav > $(DEV)/build/logs/shot.log 2>&1
 	$(if $(filter Darwin,$(UNAME)),sips -s format png build/shot.bmp --out build/shot.png > /dev/null,python3 -I tools/bmp2png.py build/shot.bmp build/shot.png)
