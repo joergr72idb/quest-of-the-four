@@ -6,6 +6,7 @@
 #   make              build the samples: build/HELLOC.BIN, HELLOA.BIN, HELLO.BAS, DEMO.BIN + build/samples.dsk,
 #                     and copy them onto the emulated M4's SD card (m4sd/)
 #   make www          local test web server for the network samples (127.0.0.1:8765, samples/www)
+#   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run          the emulator in a window, M4 on, SD card = m4sd/ (then: RUN"HELLOC")
 #   make shot CMD='RUN"HELLOC"' KEYS='wait 100; key SPACE'   run without a visible window in real time,
 #                     keys from KEYS (tools/cpcshot.py, the emulator's command API on API_PORT), FRAMES frames
@@ -57,7 +58,7 @@ CPCSE_ENV := CPCSE_HOME=$(DEV)/build/cpcse-home
 
 OBJ       := build/obj
 
-.PHONY: all sd www run shot fastshot mcp stop clean fujinet fncheck program
+.PHONY: all sd www run shot fastshot mcp stop clean fujinet fncheck program check
 
 all: build/HELLOC.BIN build/HELLOA.BIN build/HELLO.BAS build/DEMO.BIN build/samples.dsk sd
 
@@ -197,6 +198,21 @@ fastshot: all program www | $(OBJ)
 
 stop:
 	@pkill -f "$(WWW_PROC)" || true
+
+# make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
+# (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+check:
+	@ok=1; \
+	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
+	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
+	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	need '$(SDCC)' 'SDCC' 'sudo apt install sdcc (macOS: brew install sdcc)'; \
+	need '$(RASM)' 'RASM' 'tools/setup-linux.sh rasm (macOS: tools/setup-macos.sh rasm)'; \
+	need '$(IDSK)' 'iDSK' 'tools/setup-linux.sh idsk (macOS: tools/setup-macos.sh idsk)'; \
+	need '$(CPCSE)/cpcse' 'CPCSyntaxError' 'tools/setup-linux.sh cpcse (macOS: tools/setup-macos.sh cpcse)'; \
+	cmd 'python3' 'sudo apt install python3 (macOS: brew install python3)'; \
+	may '$(FNCPC)/include' 'fujinet-network-cpc (make fujinet)' 'not there: tools/setup-linux.sh fujinet (macOS: tools/setup-macos.sh fujinet)'; \
+	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
 	rm -rf build/obj build/*.BIN build/*.BAS build/*.dsk build/*.ihx build/*.map build/*.lk build/*.noi build/*.sym build/shot.* build/demo_raster.s
