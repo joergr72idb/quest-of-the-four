@@ -3,6 +3,7 @@
 # All tools live in opt/ (built by tools/setup-macos.sh or tools/setup-linux.sh).
 #
 #   make              the demo sample: build/demo.po (ProDOS boot disk with DEMO.SYSTEM)
+#   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run DISK=path/to/disk.po   put a disk image on the emulated FujiNet's SD card, start the emulator
 #   make run                        just start the emulator (it boots into FujiNet's CONFIG)
 #   make shot DISK=disk.po KEYS='wait 300; type Hello; key RETURN'
@@ -33,7 +34,7 @@ DISK    := $(PROGRAM)
 endif
 endif
 
-.PHONY: all run shot mcp clean
+.PHONY: all run shot mcp clean check
 
 # ---- the demo sample: a ProDOS boot disk that starts DEMO.SYSTEM by itself (build/demo.po)
 CL65    := $(DEV)/opt/cc65/bin/cl65
@@ -62,6 +63,25 @@ build/demo.po: build/DEMO.SYSTEM $(PRODOS) $(BOOT)
 	$(CADIUS) ADDFILE $@ /DEMO build/disk/PRODOS#FF0000 --quiet
 	$(CADIUS) ADDFILE $@ /DEMO build/disk/DEMO.SYSTEM#FF2000 --quiet
 	dd if=$(BOOT) of=$@ bs=1024 count=1 conv=notrunc 2>/dev/null
+
+# make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
+# (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+check:
+	@ok=1; \
+	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
+	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
+	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	need '$(CL65)' 'cc65' 'tools/setup-linux.sh cc65 (macOS: tools/setup-macos.sh cc65)'; \
+	need '$(firstword $(FNLIBA))' 'fujinet-lib' 'tools/setup-linux.sh fujinet-lib (macOS: tools/setup-macos.sh fujinet-lib)'; \
+	need '$(CADIUS)' 'cadius' 'tools/setup-linux.sh cadius (macOS: tools/setup-macos.sh cadius)'; \
+	need '$(PRODOS)' 'ProDOS' 'tools/setup-linux.sh prodos (macOS: tools/setup-macos.sh prodos)'; \
+	need '$(BOOT)' 'ProDOS boot blocks' 'tools/setup-linux.sh prodos (macOS: tools/setup-macos.sh prodos)'; \
+	need '$(APP)' 'FujiNet Go Apple II' 'tools/setup-linux.sh fngo (macOS: tools/setup-macos.sh fngo)'; \
+	need '$(FNGO_B)/core/libapple2session.a' 'FujiNet Go session library (shot, mcp)' 'tools/setup-linux.sh fngo (macOS: tools/setup-macos.sh fngo)'; \
+	cmd 'python3' 'sudo apt install python3 (macOS: brew install python3)'; \
+	cmd '$(CXX)' 'sudo apt install build-essential (macOS: brew install Xcode command line tools), for shot and mcp'; \
+	if pkg-config --exists sdl3 2>/dev/null; then printf 'ok        %s\n' 'SDL3 (pkg-config sdl3)'; else printf 'MISSING   %s - %s\n' 'SDL3 (pkg-config sdl3)' 'sudo apt install libsdl3-dev (macOS: brew install sdl3), for shot and mcp'; ok=0; fi; \
+	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
 	rm -rf build/DEMO.SYSTEM build/demo.po build/demo.map build/demo.lbl build/disk build/shot.* build/mcp
