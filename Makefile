@@ -183,10 +183,17 @@ run: all program www build/cpcse-home/cpcse.ini
 # real time with a hidden window, driven through the emulator's command API (tools/cpcshot.py)
 KEYS      ?=
 API_PORT  ?= 6128
-shot: all program www build/cpcse-home/cpcse.ini | $(OBJ)
+# shot and fastshot clean up after themselves: a test web server they started is stopped at the end
+# (one that was running before keeps running), also when the run fails.
+WWW_WAS = was=$$(pgrep -f "$(WWW_PROC)" >/dev/null && echo 1); $(MAKE) -s www WWW_PORT=$(WWW_PORT) || exit 1
+WWW_END = rc=$$?; [ -n "$$was" ] || pkill -f "$(WWW_PROC)" || true; exit $$rc
+shot: all program build/cpcse-home/cpcse.ini | $(OBJ)
 	rm -f build/shot.png
+	@$(WWW_WAS); \
+	echo "cpcshot.py $(API_PORT) $(FRAMES) '$(CMD)\n' ..."; \
 	python3 -I tools/cpcshot.py $(API_PORT) $(FRAMES) '$(CMD)\n' '$(KEYS)' $(DEV)/build/shot.png -- \
-	  sh -c 'cd $(CPCSE) && exec env $(CPCSE_ENV) ./cpcse --roms $(CPCSE)/roms "$$@"' cpcse
+	  sh -c 'cd $(CPCSE) && exec env $(CPCSE_ENV) ./cpcse --roms $(CPCSE)/roms "$$@"' cpcse; \
+	$(WWW_END)
 
 # for AI agents: the emulator's own MCP server (Streamable HTTP, http://127.0.0.1:MCP_PORT/mcp) and command
 # API; the window stays visible so you can watch (MCP_HIDDEN=1: hidden, as in make shot)
@@ -202,9 +209,11 @@ build/%.sym: build/%.noi
 	python3 -I tools/noi2sym.py $< $@
 
 # headless and as fast as it can: the shot mode finds its ROMs only in the current folder, hence the cd
-fastshot: all program www | $(OBJ)
-	cd $(CPCSE) && $(CPCSE_ENV) ./cpcse --shot $(DEV)/build/shot.bmp --model cpc6128 \
-	  --frames $(FRAMES) --m4 $(M4SD) --type '$(CMD)\n' --wav $(DEV)/build/shot.wav > $(DEV)/build/logs/shot.log 2>&1
+fastshot: all program | $(OBJ)
+	@$(WWW_WAS); \
+	(cd $(CPCSE) && $(CPCSE_ENV) ./cpcse --shot $(DEV)/build/shot.bmp --model cpc6128 \
+	  --frames $(FRAMES) --m4 $(M4SD) --type '$(CMD)\n' --wav $(DEV)/build/shot.wav > $(DEV)/build/logs/shot.log 2>&1); \
+	$(WWW_END)
 	$(if $(filter Darwin,$(UNAME)),sips -s format png build/shot.bmp --out build/shot.png > /dev/null,python3 -I tools/bmp2png.py build/shot.bmp build/shot.png)
 	@echo "screenshot: build/shot.png"
 
