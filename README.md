@@ -23,7 +23,13 @@ tools/setup-linux.sh                 # Linux (Debian/Ubuntu): checks the apt pac
 make                                 # the demo sample: build/demo.po (ProDOS boot disk)
 make run DISK=path/to/disk.po        # put the disk on the emulated FujiNet's SD card, start the emulator
 make shot DISK=disk.po KEYS='wait 400; type Hello; key RETURN'   # headless run, see below
+make shot PROGRAM=/path/to/disk.po   # PROGRAM= = DISK=, the name all kits share
 ```
+
+`PROGRAM=file` names the program for `run`, `shot` and `mcp` the same way in every kit (Atari, C64,
+CPC and Apple II kits), for scripts and tools that drive several kits; here it is the same as `DISK=`
+(if both are given, `DISK=` wins). Use an absolute path when the disk is not in the kit folder
+(`make -C` changes into the kit first).
 
 Linux needs these packages first (`setup-linux.sh` lists the missing ones and stops):
 `sudo apt install build-essential git cmake ninja-build python3 libsdl3-dev libboost-dev zlib1g-dev libgtk-4-dev libadwaita-1-dev libssl-dev unzip curl`
@@ -182,6 +188,22 @@ tune and the temperature in Celle, fetched live over the network - each made wit
   and CPC (8765) kits or the game server (6502, 8080).
 - FujiNet's own `autorun.po` boots without ProDOS: its boot block loads `CONFIG.SYSTEM` by name, so it
   can't be reused for other programs.
+- Real hardware: [docs/base64a.md](docs/base64a.md) is a parts list and bring-up plan for a FujiNet
+  on a Base 64A, an Apple II Plus clone (SmartPort via softSP + a Disk II controller). Not tested yet.
+
+## The other kits
+
+The same kind of kit - toolchain, emulator, headless `make shot` and an MCP server for AI agents - for other machines:
+
+| Kit | Built on |
+|---|---|
+| [Atari 8-bit (XL/XE) and FujiNet](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet) | cc65, fujinet-lib, FastBasic, atari800 |
+| [Commodore 64 and FujiNet](https://github.com/joergr72idb/development-kit-c64-and-fujinet) | cc65, fujinet-lib, VICE with FujiNet |
+| [Amstrad CPC and the M4 board](https://github.com/joergr72idb/development-kit-cpc-and-m4) | SDCC, RASM, CPCSyntaxError with M4 |
+| [Atari ST and STinG](https://github.com/joergr72idb/development-kit-atari-st-and-sting) | GCC (m68k-atari-mintelf), Hatari, EmuTOS |
+| [IBM PC/AT and FujiNet](https://github.com/joergr72idb/development-kit-pc-and-fujinet) | Open Watcom, fujinet-lib, 86Box |
+| [Sinclair QL (FujiNet planned)](https://github.com/joergr72idb/development-kit-ql-and-fujinet) | C68, vasm, sQLux |
+| [ZX Spectrum and the Spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) | z88dk, Fuse |
 
 ## Built on the work of others
 
@@ -203,3 +225,22 @@ contributors!**
 **Underneath:** [Homebrew](https://github.com/Homebrew/brew) or Debian/Ubuntu packages, [SDL](https://github.com/libsdl-org/SDL),
 [Boost](https://github.com/boostorg/boost), [CMake](https://github.com/Kitware/CMake) and
 [Ninja](https://github.com/ninja-build/ninja).
+
+## Build your own reference library
+
+The manuals of the time - programmer's references, technical guides, ROM listings, the
+datasheets of the chips - are the best source for registers, addresses, timings and ROM or
+operating system calls: better than memory, and much better than an AI's guess. This repository
+cannot ship them, because most are still under copyright. **Everyone has to build their own
+library.** Many Apple II books and manuals are scanned on the Internet Archive
+([archive.org](https://archive.org)); check the rights for each one before you download it.
+
+Keep the PDFs next to the repositories, outside git, for example `../reference/<machine>/`, with a
+text version of each (OCR, e.g. `ocrmypdf` and `pdftotext`) so that `grep` finds a register in
+seconds. This repository's `CLAUDE.md` tells an AI agent to search that folder before it states a
+hardware fact, and to name book and page; without the folder it says so instead of guessing.
+
+## Licence
+
+The kit's own files (scripts, samples, Makefile, tools): MIT, see [LICENSE](LICENSE). Each part it
+builds keeps its own licence. fujinet-lib is GPL-3.0: keep that in mind when you give away a program linked with it.

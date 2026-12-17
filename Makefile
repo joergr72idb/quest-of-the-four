@@ -10,6 +10,7 @@
 #                                   types KEYS, after FRAMES frames (default 900 = 15 s) the screen ->
 #                                   build/shot.png, the text screen -> build/shot.txt, FujiNet's log ->
 #                                   build/shot.fujinet.log, the sound -> build/shot.wav. Without DISK it stays in CONFIG.
+#   PROGRAM=disk.po                 the same as DISK=, for run, shot and mcp - the name every kit understands
 #   make mcp [DISK=disk.po] [MCP_HIDDEN=1]
 #                                   the machine for an AI agent: tools/a2_mcp.py (.mcp.json) drives and debugs
 #                                   it through tools/a2ctl (FujiNet Go's debugger on build/mcp/a2.sock); boots
@@ -23,6 +24,14 @@ APP     := $(if $(filter Darwin,$(shell uname -s)),$(DEV)/opt/fngo/FujiNet Go Ap
 # settings and data in build/, never in ~/.config or ~/.local/share
 XDG_ENV := XDG_CONFIG_HOME=$(DEV)/build/xdg-config XDG_DATA_HOME=$(DEV)/build/xdg-data
 SD      := $(DEV)/build/xdg-data/fujinet-go-apple2/fujinet/SD
+
+# PROGRAM=image: the disk under the name all kits share (DISK= still works and wins)
+PROGRAM ?=
+ifneq ($(PROGRAM),)
+ifeq ($(origin DISK),undefined)
+DISK    := $(PROGRAM)
+endif
+endif
 
 .PHONY: all run shot mcp clean
 
