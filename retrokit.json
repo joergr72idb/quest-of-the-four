@@ -1,0 +1,56 @@
+{
+  "retrokit": "0.1",
+  "kit": "development-kit-cpc-and-m4",
+  "machine": "cpc",
+  "name": "Amstrad/Schneider CPC",
+  "cpu": "Z80",
+  "screen": { "columns": 40, "rows": 25, "other_modes": ["80x25 (mode 2)", "20x25 (mode 0)"] },
+  "languages": [
+    { "id": "c",     "tool": "SDCC (-mz80, kit crt0 at &4000)" },
+    { "id": "asm",   "tool": "RASM" },
+    { "id": "basic", "tool": "Locomotive BASIC (.BAS files on the M4 SD card)" }
+  ],
+  "network": {
+    "hardware": "m4",
+    "emulated_by": "CPCSyntaxError's built-in M4 emulation",
+    "library": { "include": ["lib/cpc", "lib/m4"], "optional": "src/fujinet-network-cpc/include (fujinet-lib calls, setup part fujinet)" }
+  },
+  "emulator": "CPCSyntaxError (pinned tag)",
+  "roms": [],
+  "setup": {
+    "linux": "tools/setup-linux.sh",
+    "macos": "tools/setup-macos.sh",
+    "parts": ["rasm", "idsk", "cpcse", "fujinet (optional)"],
+    "system_tools": ["sdcc"]
+  },
+  "program": {
+    "formats": ["bin", "bas"],
+    "give_as": { "variable": "PROGRAM", "value": "{file}",
+                 "kit_does": "copies it to m4sd/ in capitals; shot/fastshot type RUN\"NAME\" unless CMD is given",
+                 "name_rule": "AMSDOS: at most 8 characters, .BIN or .BAS" }
+  },
+  "commands": {
+    "check": "make check",
+    "build": "make",
+    "run":   "make run PROGRAM={file}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
+    "mcp":   "make mcp PROGRAM={file}",
+    "stop":  "make stop"
+  },
+  "shot": {
+    "outputs": ["build/shot.png", "build/shot.txt"],
+    "shot_ms": { "variable": "SHOT_MS", "becomes": "FRAMES = ms x 50 / 1000" },
+    "fps": 50,
+    "frames_mean": "real time, counted from CMD",
+    "keys": ["wait N", "type TEXT", "key NAME", "joy DIR [N]"],
+    "key_core": {"wait": "wait Nms", "bare_wait": "frames", "joy": "cursor keys + Ctrl (the emulator joystick emulation = joystick 0)"},
+    "needs": ["a desktop session (hidden emulator window)"],
+    "after": null
+  },
+  "mcp": { "name": "cpcse", "transport": "stdio", "command": "python3 tools/cpc_mcp.py", "started_by": "make mcp", "bridge_to": "http://127.0.0.1:6129/mcp" },
+  "ports": {
+    "WWW_PORT": { "default": 8765, "proto": "tcp", "what": "local test web server (samples/www)" },
+    "API_PORT": { "default": 6128, "proto": "tcp", "what": "emulator command API (shot, mcp)" },
+    "MCP_PORT": { "default": 6129, "proto": "tcp", "what": "emulator MCP server" }
+  }
+}
