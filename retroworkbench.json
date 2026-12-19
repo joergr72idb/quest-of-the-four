@@ -15,6 +15,9 @@
     "ql":          { "dir": "clients/ql",      "build": "make", "program": "clients/ql/build/ql/quest",
                      "shot": { "ms": 40000, "command": "make shot SHOT_MS={ms} KEYS={keys}",
                                "outputs": ["build/shot.png", "build/shot.txt"] } },
-    "zx-spectrum": { "dir": "clients/zx",      "build": "make", "program": "clients/zx/quest.tap" }
+    "zx-spectrum": { "dir": "clients/zx",      "build": "make", "program": "clients/zx/quest.tap" },
+    "amiga":       { "dir": "clients/amiga",   "build": "make", "program": "clients/amiga/build/quest",
+                     "shot": { "ms": 40000, "command": "make shot SHOT_MS={ms} KEYS={keys}",
+                               "outputs": ["build/shot.png", "build/shot.txt"] } }
   }
 }

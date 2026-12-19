@@ -12,7 +12,8 @@
     "QL": "SINCLAIR",
     "ZX": "SINCLAIR",
     "ATARIST": "ATARI ST",
-    "PC": "IBM PC"
+    "PC": "IBM PC",
+    "AMIGA": "AMIGA"
   },
   "house_colours": [
     "#e63c3c",

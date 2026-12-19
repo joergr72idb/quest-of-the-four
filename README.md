@@ -5,9 +5,9 @@
 > what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
 > fine - thanks for stopping by!
 
-A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL, ZX Spectrum; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
+A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL, ZX Spectrum, Commodore Amiga; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
-Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06, the C64 client on 2026-12-14) the Atari ST (2026-12-07, Hatari, over a serial bridge, and since 2026-12-14 also over STinG, the TCP/IP stack for TOS: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1: [`clients/dos`](clients/dos/README.md)) the Sinclair QL (2026-12-05, sQLux, through a network driver that is not public yet: [`clients/ql`](clients/ql/README.md)) and the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)), Python bots, two browser screens.
+Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06, the C64 client on 2026-12-14) the Atari ST (2026-12-07, Hatari, over a serial bridge, and since 2026-12-14 also over STinG, the TCP/IP stack for TOS: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1: [`clients/dos`](clients/dos/README.md)) the Sinclair QL (2026-12-05, sQLux, through a network driver that is not public yet: [`clients/ql`](clients/ql/README.md)) the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)) and the Commodore Amiga (2026-12-19, FS-UAE, FujiNet on the serial port, with an Amiga kit that is not public yet: [`clients/amiga`](clients/amiga/README.md)), Python bots, two browser screens.
 
 **On real hardware:** an Atari 800XL with FujiNet, the client loaded from a TNFS server in the LAN, a Schneider CPC 6128 with an M4 board (the client uploaded through the M4's web interface), and a C64C with a self-built FujiNet IEC board (a LOLIN D32 Pro flashed with the image from the [C64 kit](https://github.com/joergr72idb/development-kit-c64-and-fujinet/blob/main/docs/hardware.md), `quest.d64` from the TNFS server), all playing against the server on another computer:
 
@@ -24,10 +24,10 @@ Status: playable prototype (2026-11-28). Server with rules v2 (everything from t
 | ![Atari ST](docs/screenshots/atarist.png) | ![IBM PC/AT](docs/screenshots/dos.png) |
 | **Sinclair QL** | **ZX Spectrum 48K + Spectranet** |
 | ![Sinclair QL](docs/screenshots/ql.png) | ![ZX Spectrum](docs/screenshots/zx.png) |
-| **Atari ST + STinG (TCP/IP for TOS)** | |
-| ![Atari ST over STinG](docs/screenshots/atarist-sting.png) | |
+| **Atari ST + STinG (TCP/IP for TOS)** | **Commodore Amiga + FujiNet (serial)** |
+| ![Atari ST over STinG](docs/screenshots/atarist-sting.png) | ![Commodore Amiga](docs/screenshots/amiga.png) |
 
-All eight in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari, 86Box, sQLux, Fuse) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
+All nine in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari, 86Box, sQLux, Fuse, FS-UAE) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
 
 ![Cloth map](docs/screenshots/map-cloth.png)
 
@@ -115,12 +115,12 @@ git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git
 git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb/fujinet-network-cpc.git main --squash
 ```
 
-The DOS, QL and ZX clients use the kits [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) and [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) (public), but the QL client also needs a network driver and the Spectrum client [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum), which are private for now, so those two cannot be built by others yet; their READMEs list what else is still missing. They are guests in the server: a PC, QL or Spectrum takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
+The DOS, QL and ZX clients use the kits [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) and [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) (public), but the QL client also needs a network driver and the Spectrum client [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum), which are private for now, so those two cannot be built by others yet; their READMEs list what else is still missing. The Amiga client needs the Amiga kit (`development-kit-amiga-and-fujinet`: vbcc, FS-UAE, FujiNet on the serial port), which is private for now too. They are guests in the server: a PC, QL, Spectrum or Amiga takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
 
-`retroworkbench.json` lists the eight clients for tools that build and test several machines at
+`retroworkbench.json` lists the nine clients for tools that build and test several machines at
 once (the Retro Workbench format 0.1): per machine the client folder, `make`, the program file the
-kit gets as `PROGRAM=`, and the shot length. The Atari ST and QL clients use their own `make shot`
-(the serial bridge, the QL network driver), the others the kit's. A test of all eight in one go:
+kit gets as `PROGRAM=`, and the shot length. The Atari ST, QL and Amiga clients use their own `make shot`
+(the serial bridge, the QL network driver, server and bots for the Amiga), the others the kit's. A test of all nine in one go:
 start a server with `--hold 1` (so a seat is free again as soon as one client's shot ends), then
 build and shoot every client one after another.
 
@@ -147,6 +147,8 @@ you to all of you!
 - [cadius](https://github.com/mach-kernel/cadius): the Apple II ProDOS disk
 - [iDSK](https://github.com/cpcsdk/idsk): the CPC disk
 - [z88dk](https://github.com/z88dk/z88dk): the C compiler for the ZX Spectrum client
+- [vbcc, vasm, vlink](http://www.compilers.de/vbcc.html) by Volker Barthelmann and Frank Wille: the C compiler for the Amiga client
+- [NDK 3.2](https://aminet.net/package/dev/misc/NDK3.2) (Hyperion Entertainment): the AmigaOS headers
 
 **Emulators**
 - [atari800](https://github.com/atari800/atari800): the Atari XL/XE
@@ -154,6 +156,7 @@ you to all of you!
 - [AppleWin](https://github.com/AppleWin/AppleWin), with FujiNet in [FujiNetWIFI/AppleWin](https://github.com/FujiNetWIFI/AppleWin): the Apple II
 - [CPCSyntaxError](https://github.com/WacKEDmaN/CPCSyntaxError): the CPC with the M4
 - [Fuse](https://fuse-emulator.sourceforge.net/): the ZX Spectrum with the Spectranet
+- [FS-UAE](https://fs-uae.net/) (with the WinUAE/UAE core) and [AROS](https://aros.sourceforge.io/)'s free Kickstart replacement: the Amiga
 
 **My own groundwork**
 - [retro-game-battle](https://github.com/joergr72idb/retro-game-battle) and
