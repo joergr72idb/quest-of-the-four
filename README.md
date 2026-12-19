@@ -1,5 +1,10 @@
 # Quest of the Four
 
+> **Made with AI:** most of this project was built together with Claude, Anthropic's AI assistant:
+> much of the code, the documentation and the texts. The idea, the testing and the decisions about
+> what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
+> fine - thanks for stopping by!
+
 A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL, ZX Spectrum; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
 Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06, the C64 client on 2026-12-14) the Atari ST (2026-12-07, Hatari, over a serial bridge, and since 2026-12-14 also over STinG, the TCP/IP stack for TOS: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1: [`clients/dos`](clients/dos/README.md)) the Sinclair QL (2026-12-05, sQLux, through a network driver that is not public yet: [`clients/ql`](clients/ql/README.md)) and the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)), Python bots, two browser screens.
