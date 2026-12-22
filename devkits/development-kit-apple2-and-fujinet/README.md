@@ -207,6 +207,31 @@ tune and the temperature in Celle, fetched live over the network - each made wit
 - Real hardware: [docs/base64a.md](docs/base64a.md) is a parts list and bring-up plan for a FujiNet
   on a Base 64A, an Apple II Plus clone (SmartPort via softSP + a Disk II controller). Not tested yet.
 
+## A new project: `make new`
+
+```sh
+make new DIR=../my-game              # NAME=mygame for the program (default: the folder's name)
+cd ../my-game/platforms/apple2 && make run
+```
+
+writes a small C project that builds, runs and shoots at once:
+
+- `my-game/core/` - the program (`main.c`: says hello, counts keys until RETURN) and
+  `retro_platform.h`, the calls it may use: `rp_init`, `rp_clear`, `rp_print`, `rp_key`,
+  `rp_wait_key`, `rp_exit`. The rules for portable C on all the kits' compilers are in that file.
+- `my-game/platforms/apple2/` - this machine's layer (`platform.c`, `platform.h`) and a `Makefile` with
+  `make`, `make run`, `make shot`, `make disk`, `make clean` and `make program` (prints the program's path).
+
+`core/` is the same in every kit with `make new`. Run `make new DIR=../my-game` in another kit (e.g.
+`development-kit-atari-xl-and-fujinet`) and `platforms/atari-xl/` joins the project around the same core; files
+already in `core/` are kept. The project's Makefiles find the kit in `my-game/devkits/` or next to
+the project folder; from anywhere else: `make DEV=/path/to/this/kit`.
+
+The program is a ProDOS boot disk (`NAME.po`, written by this kit's `make disk` from
+`build/NAME.SYSTEM`); it holds ProDOS, which states no licence, so its `.gitignore` keeps it out of
+git. The layer scrolls by hand (cc65's console goes back to the top line instead) and `rp_exit` waits
+for a key before ProDOS clears the screen.
+
 ## Disk images: `make disk`
 
 ```sh

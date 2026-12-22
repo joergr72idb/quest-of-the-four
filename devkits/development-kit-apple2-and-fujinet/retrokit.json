@@ -44,8 +44,12 @@
     "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  null,
-    "disk":  "make disk PROGRAM={file} IMAGE={image}"
+    "disk":  "make disk PROGRAM={file} IMAGE={image}",
+    "new":   "make new DIR={dir} NAME={name}"
   },
+  "template": { "core": "template/core", "machine": "template/platforms/apple2", "creates": "platforms/apple2",
+               "program": "make -s program",
+               "note": "make new writes DIR/core/ (only missing files: the program, shared by all kits) and DIR/platforms/apple2/ (machine layer + Makefile: make, run, shot, disk, program); in DIR/platforms/apple2, make -s program prints the program's path" },
   "disk": { "format": "po", "extension": ".po", "boots": true,
            "note": "ProDOS boot disk (cadius): ProDOS starts the program, NAME.SYSTEM, by itself; a .po program is copied" },
   "shot": {
