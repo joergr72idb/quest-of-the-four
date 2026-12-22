@@ -26,6 +26,8 @@
 #
 # In CONFIG: host SD -> the image -> slot 1 -> ESC boots it.
 # Ports: 1985 (emulator <-> FujiNet, SmartPort over SLIP) and 64001 (FujiNet web UI), 127.0.0.1 only.
+#   make ports        can make shot start? fails while make run or make mcp (or another program)
+#                     holds them, and says which
 
 DEV     := $(CURDIR)
 APP     := $(if $(filter Darwin,$(shell uname -s)),$(DEV)/opt/fngo/FujiNet Go Apple II.app/Contents/MacOS/FujiNet Go Apple II,$(DEV)/opt/fngo/fujinet-go-apple2-gnome)
@@ -41,7 +43,7 @@ DISK    := $(PROGRAM)
 endif
 endif
 
-.PHONY: all run shot mcp clean check disk new
+.PHONY: all run shot mcp ports clean check disk new
 
 # ---- the demo sample: a ProDOS boot disk that starts DEMO.SYSTEM by itself (build/demo.po)
 CL65    := $(DEV)/opt/cc65/bin/cl65
@@ -145,6 +147,11 @@ mcp: build/a2ctl
 
 $(FNGO_B)/core/libapple2session.a:
 	@echo "FujiNet Go's build is missing in build/fngo - run tools/setup-linux.sh fngo (or setup-macos.sh fngo)"; exit 1
+
+# make ports: the two fixed ports make shot needs (tools/portcheck.py names who holds one)
+ports:
+	@python3 -I tools/portcheck.py 'tcp:1985:emulator <-> FujiNet (make run and make mcp hold it too)' \
+	  'tcp:64001:FujiNet web UI'
 
 shot: build/a2shot
 	mkdir -p "$(SHOT_DATA)/fujinet/SD" build/logs

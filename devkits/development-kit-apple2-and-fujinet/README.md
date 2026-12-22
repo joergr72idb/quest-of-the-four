@@ -29,6 +29,7 @@ make                                 # the demo sample: build/demo.po (ProDOS bo
 make run DISK=path/to/disk.po        # put the disk on the emulated FujiNet's SD card, start the emulator
 make shot DISK=disk.po KEYS='wait 400; type Hello; key RETURN'   # headless run, see below
 make shot PROGRAM=/path/to/disk.po   # PROGRAM= = DISK=, the name all kits share
+make ports                           # can make shot start? (1985/64001 must be free: not while make run or make mcp is open)
 ```
 
 `PROGRAM=file` names the program for `run`, `shot` and `mcp` the same way in every kit (Atari, C64,
