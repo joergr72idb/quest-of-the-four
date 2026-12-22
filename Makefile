@@ -13,6 +13,9 @@
 #                                   build/shot.png, the text screen -> build/shot.txt, FujiNet's log ->
 #                                   build/shot.fujinet.log, the sound -> build/shot.wav. Without DISK it stays in CONFIG.
 #   PROGRAM=disk.po                 the same as DISK=, for run, shot and mcp - the name every kit understands
+#   make disk PROGRAM=file          a ProDOS boot disk that starts the program by itself: IMAGE=path (default:
+#                                   beside the program, .po); a .po as PROGRAM is copied, anything else goes
+#                                   on as NAME.SYSTEM (a ProDOS system program, loaded at $2000)
 #   make mcp [DISK=disk.po] [MCP_HIDDEN=1]
 #                                   the machine for an AI agent: tools/a2_mcp.py (.mcp.json) drives and debugs
 #                                   it through tools/a2ctl (FujiNet Go's debugger on build/mcp/a2.sock); boots
@@ -35,7 +38,7 @@ DISK    := $(PROGRAM)
 endif
 endif
 
-.PHONY: all run shot mcp clean check
+.PHONY: all run shot mcp clean check disk
 
 # ---- the demo sample: a ProDOS boot disk that starts DEMO.SYSTEM by itself (build/demo.po)
 CL65    := $(DEV)/opt/cc65/bin/cl65
@@ -149,3 +152,21 @@ shot: build/a2shot
 	  || { grep -a 'a2shot' build/logs/shot.log; exit 1; }
 	@grep -a 'a2shot:' build/logs/shot.log | sed 's/^.*a2shot:/a2shot:/'
 	@echo "screenshot: build/shot.png, text: build/shot.txt"
+
+# make disk: like build/demo.po - ProDOS, then the program as the first .SYSTEM file, which ProDOS
+# starts by itself. Volume and file name from the program's name (capitals, letters and digits,
+# starting with a letter, at most 15 characters: ProDOS's rules).
+IMAGE     ?= $(basename $(PROGRAM)).po
+PDNAME    := $(shell n='$(basename $(basename $(notdir $(PROGRAM))))'; printf '%s' "$$n" | tr a-z A-Z | tr -cd 'A-Z0-9' | sed 's/^[0-9]*//' | cut -c1-8)
+disk:
+	@[ -f '$(PROGRAM)' ] || { echo "make disk: PROGRAM=file is missing or does not exist"; exit 2; }
+	@mkdir -p '$(dir $(IMAGE))'
+	@if [ '$(suffix $(PROGRAM))' = .po ]; then [ '$(abspath $(PROGRAM))' = '$(abspath $(IMAGE))' ] || cp '$(PROGRAM)' '$(IMAGE)'; else \
+	  [ -n '$(PDNAME)' ] || { echo "make disk: no ProDOS name in $(notdir $(PROGRAM))"; exit 2; }; \
+	  rm -rf '$(IMAGE)' build/disk && mkdir -p build/disk && \
+	  cp '$(PRODOS)' build/disk/PRODOS#FF0000 && cp '$(PROGRAM)' 'build/disk/$(PDNAME).SYSTEM#FF2000' && \
+	  $(CADIUS) CREATEVOLUME '$(IMAGE)' '$(PDNAME)' 140KB --quiet >/dev/null && \
+	  $(CADIUS) ADDFILE '$(IMAGE)' '/$(PDNAME)' build/disk/PRODOS#FF0000 --quiet >/dev/null && \
+	  $(CADIUS) ADDFILE '$(IMAGE)' '/$(PDNAME)' 'build/disk/$(PDNAME).SYSTEM#FF2000' --quiet >/dev/null && \
+	  dd if='$(BOOT)' of='$(IMAGE)' bs=1024 count=1 conv=notrunc 2>/dev/null && rm -rf build/disk; fi
+	@echo "disk image: $(IMAGE)"
