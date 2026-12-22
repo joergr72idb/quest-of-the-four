@@ -14,7 +14,7 @@ carries a `Co-Authored-By: Claude` line. The tools it builds are other people's 
 
 | Tool | Version | What it is |
 |---|---|---|
-| [cc65](https://github.com/cc65/cc65) | V2.19 (git) | C compiler and ca65 assembler (`-t apple2enh`) |
+| [cc65](https://github.com/cc65/cc65) | V2.19 (git `eebf54af5`) | C compiler and ca65 assembler (`-t apple2enh`) |
 | [fujinet-lib](https://github.com/FujiNetWIFI/fujinet-lib) | 5.1.1 | C library for the FujiNet (SmartPort) |
 | [cadius](https://github.com/mach-kernel/cadius) | 1.4.5 | ProDOS disk images (`.po`) |
 | [ProDOS](https://github.com/ProDOS-8/ProDOS8-Releases) | 2.4.3 | `PRODOS` + boot blocks for boot disks (no licence stated: never committed) |
