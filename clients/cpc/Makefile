@@ -44,14 +44,17 @@ OBJ     := build/fujinet
 BIN     := $(OBJ)/QUEST.BIN
 DSK     := $(OBJ)/quest.dsk
 else
-NETINC  := -I $(DEV)/lib/m4 -I $(FNCPC)/include
+# FN_RXBUF=128: the receive buffer per socket (4 x 256 by default); Quest reads at most 128 at a time
+NETINC  := -I $(DEV)/lib/m4 -I $(FNCPC)/include -DFN_RXBUF=128
 NETOBJ   = $(OBJ)/fujinet-network.rel $(OBJ)/m4.rel
 NETHDR  := $(FNCPC)/include/fujinet-network.h
 OBJ     := build
 BIN     := QUEST.BIN
 DSK     := quest.dsk
 endif
-CFLAGS  := -mz80 --opt-code-size -I $(DEV)/lib/cpc $(NETINC) \
+# --max-allocs-per-node 50000: SDCC tries harder (default 3000), about 850 bytes less code; it keeps
+# the program below 90 % of the RAM up to HIMEM (the Retro Workbench's memory check)
+CFLAGS  := -mz80 --opt-code-size --max-allocs-per-node 50000 -I $(DEV)/lib/cpc $(NETINC) \
            -I $(OBJ) -I . -I ../common -DFN_NO_HTTP \
            -DSERVER_HOST='"$(SERVER)"' -DSERVER_PORT='"$(PORT)"' -DPLAYER_NAME='"$(NAME)"'
 LDFLAGS := -mz80 --no-std-crt0 --code-loc 0x4010 --data-loc 0
