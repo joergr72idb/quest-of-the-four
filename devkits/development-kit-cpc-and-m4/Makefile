@@ -22,6 +22,8 @@
 #   PROGRAM=path      a program of your own (.BIN or .BAS, AMSDOS name of at most 8 characters) for run,
 #                     shot, fastshot and mcp: copied onto the M4 SD card (m4sd/, name in capitals), and shot/
 #                     fastshot type RUN"NAME" unless CMD is given - the name every kit understands
+#   make disk         PROGRAM as a disc image: IMAGE=path (default: beside the program, .dsk), one file
+#                     (RUN"NAME" from the disc); a .dsk as PROGRAM is copied
 #   make stop         stops the test web server
 #   make fujinet      optional: build/FNHELLO.BIN with fujinet-network-cpc (FujiNet's fujinet-lib
 #                     network API on the M4; fetch it first: tools/setup-linux.sh|setup-macos.sh fujinet)
@@ -71,7 +73,7 @@ CPCSE_ENV := CPCSE_HOME=$(DEV)/build/cpcse-home
 
 OBJ       := build/obj
 
-.PHONY: all sd www run shot fastshot mcp stop clean fujinet fncheck program check
+.PHONY: all sd www run shot fastshot mcp stop clean fujinet fncheck program check disk
 
 all: build/HELLOC.BIN build/HELLOA.BIN build/HELLO.BAS build/DEMO.BIN build/samples.dsk sd
 
@@ -245,3 +247,16 @@ check:
 
 clean:
 	rm -rf build/obj build/*.BIN build/*.BAS build/*.dsk build/*.ihx build/*.map build/*.lk build/*.noi build/*.sym build/shot.* build/demo_raster.s
+
+# make disk: the program on a .dsk of its own (DATA format), for a real drive, a Gotek or a
+# FujiNet. The file keeps its AMSDOS header (the kit's tools/cpcbin.py writes one for .BIN files),
+# so RUN"NAME" knows where to load and start it. The name: 8.3, in capitals.
+IMAGE     ?= $(basename $(PROGRAM)).dsk
+disk:
+	@[ -f '$(PROGRAM)' ] || { echo "make disk: PROGRAM=file is missing or does not exist"; exit 2; }
+	@[ $$(printf '%s' '$(basename $(PROG_FILE))' | wc -c) -le 8 ] || { echo "make disk: $(PROG_FILE): AMSDOS names have at most 8 characters"; exit 2; }
+	@mkdir -p '$(dir $(IMAGE))'
+	@if [ '$(suffix $(PROGRAM))' = .dsk ]; then [ '$(abspath $(PROGRAM))' = '$(abspath $(IMAGE))' ] || cp '$(PROGRAM)' '$(IMAGE)'; else \
+	  rm -rf '$(IMAGE)' build/disk && mkdir -p build/disk && cp '$(PROGRAM)' 'build/disk/$(PROG_FILE)' && \
+	  $(IDSK) '$(IMAGE)' -n >/dev/null 2>&1 && $(IDSK) '$(IMAGE)' -i 'build/disk/$(PROG_FILE)' >/dev/null 2>&1 && rm -rf build/disk; fi
+	@echo "disk image: $(IMAGE)"
