@@ -253,7 +253,11 @@ check:
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
 	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
 	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	tested() { v=$$($$2 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1); [ -n "$$v" ] || return 0; \
+	  if [ "$$v" = "$$3" ]; then printf 'ok        %s %s (the tested version)\n' "$$1" "$$v"; \
+	  else printf 'note      %s %s here, the kit was tested with %s: builds and shots may differ\n' "$$1" "$$v" "$$3"; fi; }; \
 	need '$(SDCC)' 'SDCC' 'sudo apt install sdcc (macOS: brew install sdcc)'; \
+	tested 'SDCC' '$(SDCC) --version' '4.5.0'; \
 	need '$(RASM)' 'RASM' 'tools/setup-linux.sh rasm (macOS: tools/setup-macos.sh rasm)'; \
 	need '$(IDSK)' 'iDSK' 'tools/setup-linux.sh idsk (macOS: tools/setup-macos.sh idsk)'; \
 	need '$(CPCSE)/cpcse' 'CPCSyntaxError' 'tools/setup-linux.sh cpcse (macOS: tools/setup-macos.sh cpcse)'; \
