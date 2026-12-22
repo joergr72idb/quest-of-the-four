@@ -1,5 +1,10 @@
 # Development Kit for the C64 and FujiNet
 
+> **Made with AI:** most of this project was built together with Claude, Anthropic's AI assistant:
+> much of the code, the documentation and the texts. The idea, the testing and the decisions about
+> what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
+> fine - thanks for stopping by!
+
 A self-contained toolchain for macOS and Linux for writing C64 programs that use the FujiNet, and testing them
 in VICE with an emulated FujiNet on the serial bus. Everything is built into `opt/` inside this
 folder; nothing is installed system-wide except a few Homebrew or apt packages.
@@ -216,6 +221,15 @@ tune and the temperature in Celle, fetched live over the network - each made wit
   firmware – same pins (ATN 32, CLK 33, DATA 25, SRQ 26, RESET 34). The kit has a ready image in
   `firmware/fujinet-iec-lolin-d32/` and `tools/flash-fujinet-iec`; parts, wiring and flashing are in
   [docs/hardware.md](docs/hardware.md).
+
+## Disk images: `make disk`
+
+```sh
+make disk PROGRAM=/path/to/game.prg                # -> /path/to/game.d64     # IMAGE=path: somewhere else
+```
+
+One file on a new `.d64`, named after the program (c1541, at most 16 characters): `LOAD"GAME",8,1` on a real drive, an SD2IEC or a FujiNet. A `.d64` as `PROGRAM` is copied. Tested: VICE autostarts `build/hello-c.d64` and runs it.
+The Retro Workbench runs it after every good build when the project file says `"disk": true`.
 
 ## The kit for tools: `retrokit.json`
 
