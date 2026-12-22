@@ -27,7 +27,7 @@
 #   make new DIR=../my-game   a new C project from template/: my-game/core/ (the program, shared by the
 #                     kits) + my-game/platforms/cpc/ (this machine's layer + Makefile); NAME=name for the
 #                     program (default: the folder's name). Another kit's make new adds its machine.
-#   make stop         stops the test web server
+#   make stop         stops this kit's emulators (make run, make mcp) and the test web server
 #   make fujinet      optional: build/FNHELLO.BIN with fujinet-network-cpc (FujiNet's fujinet-lib
 #                     network API on the M4; fetch it first: tools/setup-linux.sh|setup-macos.sh fujinet)
 
@@ -229,7 +229,11 @@ fastshot: all program | $(OBJ)
 	@$(SHOT_TEXT)
 	@echo "screenshot: build/shot.png, text screen: build/shot.txt"
 
+# this kit's emulators (make run, make mcp, a shot's): their command line holds the kit's own ROM
+# folder, so another CPCSyntaxError stays; [.] keeps the pattern from matching this recipe's shell
+CPCSE_PROC = [.]/cpcse --roms $(CPCSE)/roms
 stop:
+	@pkill -f "$(CPCSE_PROC)" && echo "stopped this kit's emulator" || true
 	@pkill -f "$(WWW_PROC)" || true
 
 # make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
