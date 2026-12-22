@@ -26,14 +26,24 @@
     "formats": ["prg", "d64"],
     "give_as": { "variable": "PROGRAM", "value": "{file}", "old_variable": "PRG" }
   },
+  "memory": {
+    "read": "cc65-map",
+    "areas": [
+      { "name": "RAM", "start": "0x0801", "end": "0xD000",
+        "note": "BASIC start $0801 up to I/O and the character ROM at $D000 (C64 Programmer's Reference Guide p.127); cc65's runtime banks the BASIC ROM out, so $A000-$CFFF is RAM; the end includes cc65's C stack" }
+    ]
+  },
   "commands": {
     "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
-    "stop":  "make stop"
+    "stop":  "make stop",
+    "disk":  "make disk PROGRAM={file} IMAGE={image}"
   },
+  "disk": { "format": "d64", "extension": ".d64", "boots": false,
+           "note": "one file named after the program (c1541): LOAD\"NAME\",8,1 or the autostart of an emulator" },
   "shot": {
     "outputs": ["build/shot.png", "build/shot.txt", "build/shot.wav"],
     "shot_ms": { "variable": "SHOT_MS", "becomes": "FRAMES = ms x 50 / 1000" },
