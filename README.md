@@ -1,5 +1,10 @@
 # Development Kit for the Amstrad/Schneider CPC and the M4 Board
 
+> **Made with AI:** most of this project was built together with Claude, Anthropic's AI assistant:
+> much of the code, the documentation and the texts. The idea, the testing and the decisions about
+> what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
+> fine - thanks for stopping by!
+
 A self-contained toolchain for macOS and Linux for CPC programs that use the M4 board's network, tested in an
 emulator whose M4 reaches the internet through the computer's network. Everything is built into `opt/` inside this
 folder; nothing is installed system-wide except a few Homebrew or apt packages.
@@ -282,6 +287,15 @@ too; `lib/m4` alone stays MIT.
 - [cpc-telnet](https://github.com/joergr72idb/cpc-telnet) - a telnet client for the CPC with the M4 board,
   made for the [Berlin Blues BBS](https://github.com/joergr72idb/atari-fujinet-berlin-blues-bbs): 40 or 80 columns, ANSI
   cursor sequences, writes the session to a text file on the SD card or a disc
+
+## Disk images: `make disk`
+
+```sh
+make disk PROGRAM=/path/to/GAME.BIN                # -> /path/to/GAME.dsk     # IMAGE=path: somewhere else
+```
+
+One file on a new DATA-format `.dsk` (iDSK), with its AMSDOS header (the kit's `tools/cpcbin.py` writes one), name 8.3 in capitals. With the M4 the SD card is the default drive: `|DISC` first, then `RUN"GAME`. Tested: CPCSyntaxError with the disc in drive A (its API's `load` command) runs `DEMO.BIN` from it.
+The Retro Workbench runs it after every good build when the project file says `"disk": true`.
 
 ## The kit for tools: `retrokit.json`
 
