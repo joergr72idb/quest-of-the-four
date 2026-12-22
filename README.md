@@ -75,6 +75,7 @@ make fastshot CMD='RUN"HELLOC"'   # the emulator's own headless mode: faster tha
                                # the sound of the run in build/shot.wav
 make mcp                       # emulator window with its MCP server for AI agents (see below)
 make stop                      # stops this kit's emulators (run, mcp) and the test web server
+make ports                     # can make shot start? names the program that holds its ports
 make fujinet                   # optional: build/FNHELLO.BIN with fujinet-network-cpc, onto the SD card
 make shot PROGRAM=/path/to/game.bin   # your own program: onto the SD card, shot types RUN"GAME"
 ```
