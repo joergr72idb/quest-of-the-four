@@ -119,7 +119,10 @@ The DOS, QL and ZX clients use the kits [development-kit-pc-and-fujinet](https:/
 
 `retroworkbench.json` lists the nine clients for tools that build and test several machines at
 once (the Retro Workbench format 0.1): per machine the client folder, `make`, the program file the
-kit gets as `PROGRAM=`, and the shot length. The Atari ST, QL and Amiga clients use their own `make shot`
+kit gets as `PROGRAM=`, and the shot length. `"disk": true` makes the workbench write a disk image of
+every client after each good build, with the kit's `make disk`: `quest.atr`, `quest.d64`, `quest.dsk` and
+the QL, ST and Amiga floppies in their `build/` folders (the Apple `.po`, the DOS `.img` and the ZX `.tap`
+are images already). The Atari ST, QL and Amiga clients use their own `make shot`
 (the serial bridge, the QL network driver, server and bots for the Amiga), the others the kit's. A test of all nine in one go:
 start a server with `--hold 1` (so a seat is free again as soon as one client's shot ends), then
 build and shoot every client one after another.
