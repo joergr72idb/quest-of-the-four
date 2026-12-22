@@ -28,6 +28,8 @@
 #                     kits) + my-game/platforms/cpc/ (this machine's layer + Makefile); NAME=name for the
 #                     program (default: the folder's name). Another kit's make new adds its machine.
 #   make stop         stops this kit's emulators (make run, make mcp) and the test web server
+#   make ports        can make shot start? fails when another program holds its ports (the command
+#                     API, which make mcp holds too, and the test web server), and says which
 #   make fujinet      optional: build/FNHELLO.BIN with fujinet-network-cpc (FujiNet's fujinet-lib
 #                     network API on the M4; fetch it first: tools/setup-linux.sh|setup-macos.sh fujinet)
 
@@ -76,7 +78,7 @@ CPCSE_ENV := CPCSE_HOME=$(DEV)/build/cpcse-home
 
 OBJ       := build/obj
 
-.PHONY: all sd www run shot fastshot mcp stop clean fujinet fncheck program check disk new
+.PHONY: all sd www run shot fastshot mcp stop ports clean fujinet fncheck program check disk new
 
 all: build/HELLOC.BIN build/HELLOA.BIN build/HELLO.BAS build/DEMO.BIN build/samples.dsk sd
 
@@ -229,9 +231,17 @@ fastshot: all program | $(OBJ)
 	@$(SHOT_TEXT)
 	@echo "screenshot: build/shot.png, text screen: build/shot.txt"
 
-# this kit's emulators (make run, make mcp, a shot's): their command line holds the kit's own ROM
-# folder, so another CPCSyntaxError stays; [.] keeps the pattern from matching this recipe's shell
-CPCSE_PROC = [.]/cpcse --roms $(CPCSE)/roms
+# this kit's emulators (make run, make mcp, a shot's): their command line starts with the program
+# and holds the kit's own ROM folder, so another CPCSyntaxError stays, and so do shells whose
+# command line only names it (a running shot's); [.] keeps it from matching this recipe's shell
+CPCSE_PROC = ^[.]/cpcse --roms $(CPCSE)/roms
+# make ports: the ports make shot listens on, free or held by this kit's own test web server (the
+# shot uses that one again); tools/portcheck.py names the program that holds one
+ports:
+	@python3 -I tools/portcheck.py --own '$(WWW_PROC)' \
+	  'tcp:$(API_PORT):emulator command API of make shot (make mcp holds it too)' \
+	  'tcp:$(WWW_PORT):test web server'
+
 stop:
 	@pkill -f "$(CPCSE_PROC)" && echo "stopped this kit's emulator" || true
 	@pkill -f "$(WWW_PROC)" || true
