@@ -108,10 +108,11 @@ So `common/quest_core.c` is the same code on the Spectrum as on the FujiNet mach
 
 How to set up a kit is in its README. All kits run on Linux and macOS, and `make shot` works headless.
 
-When a kit changes, it is maintained in its own repo and pulled in here:
+When a kit changes, it is maintained in its own repo and pulled in here - at a tag, a tested set of
+the kit (all four are at `v1.0`; the tag's message lists the tool versions):
 
 ```sh
-git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git main --squash
+git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git v1.0 --squash
 git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb/fujinet-network-cpc.git main --squash
 ```
 
