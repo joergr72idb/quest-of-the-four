@@ -15,6 +15,15 @@
     "library": { "include": "opt/fujinet-lib", "lib": "opt/fujinet-lib/fujinet-apple2-*.lib" }
   },
   "emulator": "FujiNet Go Apple II (AppleWin core)",
+  "vendor": "Apple",
+  "credits": [
+    {"name": "cc65", "by": "the cc65 team", "role": "the C compiler and ca65 assembler", "url": "https://github.com/cc65/cc65"},
+    {"name": "fujinet-lib", "by": "the FujiNet developers", "role": "the C library for the FujiNet", "url": "https://github.com/FujiNetWIFI/fujinet-lib"},
+    {"name": "cadius", "by": "Brutal Deluxe, mach-kernel", "role": "ProDOS disk images", "url": "https://github.com/mach-kernel/cadius"},
+    {"name": "ProDOS 8", "by": "the ProDOS 8 team", "role": "ProDOS 2.4.3 for the boot disks", "url": "https://github.com/ProDOS-8/ProDOS8-Releases"},
+    {"name": "FujiNet Go Apple II", "by": "the FujiNet developers", "role": "the emulator, with the FujiNet firmware built in", "url": "https://github.com/FujiNetWIFI/fujinet-go-apple2-desktop"},
+    {"name": "AppleWin", "by": "the AppleWin team", "role": "the emulator core", "url": "https://github.com/AppleWin/AppleWin"}
+  ],
   "roms": [],
   "system_files": [
     { "file": "opt/prodos/PRODOS", "what": "ProDOS 2.4.3, fetched by the setup; no licence statement: never ship it or a disk with it" }
