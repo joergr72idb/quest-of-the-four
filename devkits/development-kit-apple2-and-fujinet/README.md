@@ -1,5 +1,10 @@
 # Development Kit for the Apple II and FujiNet
 
+> **Made with AI:** most of this project was built together with Claude, Anthropic's AI assistant:
+> much of the code, the documentation and the texts. The idea, the testing and the decisions about
+> what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
+> fine - thanks for stopping by!
+
 A self-contained toolchain for macOS and Linux for Apple II programs that use the FujiNet, tested in an emulator
 with FujiNet built in. Everything is built into `opt/` inside this folder.
 
@@ -201,6 +206,15 @@ tune and the temperature in Celle, fetched live over the network - each made wit
   can't be reused for other programs.
 - Real hardware: [docs/base64a.md](docs/base64a.md) is a parts list and bring-up plan for a FujiNet
   on a Base 64A, an Apple II Plus clone (SmartPort via softSP + a Disk II controller). Not tested yet.
+
+## Disk images: `make disk`
+
+```sh
+make disk PROGRAM=/path/to/GAME.SYSTEM             # -> /path/to/GAME.po     # IMAGE=path: somewhere else
+```
+
+A ProDOS boot disk like `build/demo.po`: ProDOS, then the program as `NAME.SYSTEM` (loaded at $2000), which ProDOS starts by itself (cadius). A `.po` as `PROGRAM` is copied. Tested: `build/DEMO.SYSTEM` -> a boot disk -> `make shot` runs the demo. The image contains ProDOS: never commit or publish it.
+The Retro Workbench runs it after every good build when the project file says `"disk": true`.
 
 ## The kit for tools: `retrokit.json`
 
