@@ -43,7 +43,7 @@ DISK    := $(PROGRAM)
 endif
 endif
 
-.PHONY: all run shot mcp ports clean check disk new
+.PHONY: all run shot mcp ports clean check disk new versions
 
 # ---- the demo sample: a ProDOS boot disk that starts DEMO.SYSTEM by itself (build/demo.po)
 CL65    := $(DEV)/opt/cc65/bin/cl65
@@ -75,6 +75,11 @@ build/demo.po: build/DEMO.SYSTEM $(PRODOS) $(BOOT)
 
 # make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
 # (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+# make versions: what this kit has built on this computer, one "name: version" line per part
+# (git checkouts in src/, versions in download names, tools from apt/brew) - for bug reports
+versions:
+	@tools/versions.sh 'fujinet-lib=head -5 opt/fujinet-lib/Changelog.md' 'ProDOS=ls opt/prodos | tr _ .'
+
 check:
 	@ok=1; \
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
