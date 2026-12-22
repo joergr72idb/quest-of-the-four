@@ -9,7 +9,7 @@ SRC="$K/src"; OPT="$K/opt"; LOG="$K/build/logs"
 JOBS="$(sysctl -n hw.ncpu)"
 
 # pinned versions (as tested 2026-11-14)
-CC65_REF=master
+CC65_REF=eebf54af5             # cc65 has no recent releases: V2.19-3959 from git (2026-11-08), the same in all cc65 kits
 FNLIB_TAG=v5.1.1
 CADIUS_TAG=1.4.5
 FNGO_TAG=v0.10.0                # FujiNet Go Apple II (AppleWin core + FujiNet built in)
