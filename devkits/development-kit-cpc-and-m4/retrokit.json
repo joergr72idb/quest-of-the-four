@@ -43,8 +43,12 @@
     "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  "make stop",
-    "disk":  "make disk PROGRAM={file} IMAGE={image}"
+    "disk":  "make disk PROGRAM={file} IMAGE={image}",
+    "new":   "make new DIR={dir} NAME={name}"
   },
+  "template": { "core": "template/core", "machine": "template/platforms/cpc", "creates": "platforms/cpc",
+               "program": "make -s program",
+               "note": "make new writes DIR/core/ (only missing files: the program, shared by all kits) and DIR/platforms/cpc/ (machine layer + Makefile: make, run, shot, disk, program); in DIR/platforms/cpc, make -s program prints the program's path" },
   "disk": { "format": "dsk", "extension": ".dsk", "boots": false,
            "note": "DATA format, one file with its AMSDOS header (iDSK): |DISC (the M4 makes the SD card the default drive), then RUN\"NAME\"" },
   "shot": {
