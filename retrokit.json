@@ -74,6 +74,9 @@
     "extra": "PEEK=addr:len [PEEK_EVERY=N] prints memory at the end / every N frames"
   },
   "mcp": { "name": "apple2", "transport": "stdio", "command": "python3 tools/a2_mcp.py", "started_by": "make mcp" },
+  "web": [
+    { "what": "FujiNet web UI", "url": "http://127.0.0.1:{fixed_64001}/" }
+  ],
   "ports": {
     "fixed_1985":  { "default": 1985,  "proto": "tcp", "what": "emulator <-> FujiNet (SmartPort over SLIP), 127.0.0.1, cannot be changed" },
     "fixed_64001": { "default": 64001, "proto": "tcp", "what": "FujiNet web UI, 127.0.0.1, cannot be changed" }
