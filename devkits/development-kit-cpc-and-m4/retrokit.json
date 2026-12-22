@@ -16,6 +16,14 @@
     "library": { "include": ["lib/cpc", "lib/m4"], "optional": "src/fujinet-network-cpc/include (fujinet-lib calls, setup part fujinet)" }
   },
   "emulator": "CPCSyntaxError (pinned tag)",
+  "vendor": "Amstrad",
+  "credits": [
+    {"name": "SDCC", "by": "the SDCC team", "role": "the C compiler for the Z80", "url": "https://sdcc.sourceforge.net/"},
+    {"name": "RASM", "by": "Edouard Berge", "role": "the Z80 assembler", "url": "https://github.com/EdouardBERGE/rasm"},
+    {"name": "iDSK", "by": "the cpcsdk developers", "role": "CPC disc images", "url": "https://github.com/cpcsdk/idsk"},
+    {"name": "CPCSyntaxError", "by": "WacKEDmaN", "role": "the emulator with M4 board emulation", "url": "https://github.com/WacKEDmaN/CPCSyntaxError"},
+    {"name": "M4 board", "by": "Duke", "role": "the network board and its ROM", "url": "http://www.spinpoint.org/"}
+  ],
   "roms": [],
   "setup": {
     "linux": "tools/setup-linux.sh",
