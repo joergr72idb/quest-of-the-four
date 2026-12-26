@@ -151,7 +151,8 @@ you to all of you!
 - [cadius](https://github.com/mach-kernel/cadius): the Apple II ProDOS disk
 - [iDSK](https://github.com/cpcsdk/idsk): the CPC disk
 - [z88dk](https://github.com/z88dk/z88dk): the C compiler for the ZX Spectrum client
-- [vbcc, vasm, vlink](http://www.compilers.de/vbcc.html) by Volker Barthelmann and Frank Wille: the C compiler for the Amiga client
+- [amiga-gcc](https://codeberg.org/bebbo/amiga-gcc) by Stefan "Bebbo" Franke (GCC, binutils, libnix for AmigaOS): the Amiga client's C compiler
+- [vbcc, vasm, vlink](http://www.compilers.de/vbcc.html) by Volker Barthelmann and Frank Wille: the Amiga client's other C compiler (`TOOLCHAIN=vbcc`)
 - [NDK 3.2](https://aminet.net/package/dev/misc/NDK3.2) (Hyperion Entertainment): the AmigaOS headers
 
 **Emulators**

@@ -1,4 +1,4 @@
-# Quest of the Four - Commodore Amiga client (C, vbcc), built with the Amiga kit
+# Quest of the Four - Commodore Amiga client (C, GCC or vbcc), built with the Amiga kit
 # (development-kit-amiga-and-fujinet: vbcc + NDK 3.2, FS-UAE, FujiNet-PC on the serial port;
 # a checkout next to this repository). Network: the kit's lib/fujinet (FujiBus to an RS232 FujiNet).
 #
@@ -13,7 +13,10 @@
 
 KIT     := development-kit-amiga-and-fujinet
 DEV     ?= $(abspath $(if $(wildcard ../../devkits/$(KIT)/opt),../../devkits/$(KIT),../../../$(KIT)))
+# the kit's compiler: amiga-gcc when it is set up, else vbcc (TOOLCHAIN=gcc|vbcc picks one)
+AMIGAGCC := $(DEV)/opt/amiga-gcc
 VBCC    := $(DEV)/opt/vbcc
+TOOLCHAIN ?= $(if $(wildcard $(AMIGAGCC)/bin/m68k-amigaos-gcc),gcc,vbcc)
 export VBCC
 export PATH := $(VBCC)/bin:$(PATH)
 FNLIB   := $(DEV)/lib/fujinet
@@ -26,7 +29,15 @@ SHOT_MS ?= 40000
 KEYS    ?=
 
 SRC     := ../common/quest_core.c platform.c $(FNLIB)/fujibus.c $(FNLIB)/fujinet-network.c
+ifeq ($(TOOLCHAIN),gcc)
+CC      := $(AMIGAGCC)/bin/m68k-amigaos-gcc
+CFLAGS  := -noixemul -m68000 -O1 -Wall -I$(FNLIB) -I. -I../common -Ibuild
+LDLIBS  :=
+else
+CC      := $(VBCC)/bin/vc
 CFLAGS  := +aos68k -c99 -O1 -I$(DEV)/opt/ndk/Include_H -I$(FNLIB) -I. -I../common -Ibuild
+LDLIBS  := -lamiga
+endif
 
 .PHONY: all run shot adf clean
 .DELETE_ON_ERROR:
@@ -47,7 +58,7 @@ build/tiles.h: ../../themes/$(THEME)/tiles.txt ../../themes/$(THEME)/theme.json 
 	python3 ../../tools/tiles2st.py ../../themes/$(THEME) > $@.tmp && mv $@.tmp $@
 
 build/quest: $(SRC) platform.h ../common/quest_platform.h $(FNLIB)/fujinet-network.h build/tiles.h build/server.txt
-	$(VBCC)/bin/vc $(CFLAGS) -o $@ $(SRC) -lamiga
+	$(CC) $(CFLAGS) -o $@ $(SRC) $(LDLIBS)
 
 run: build/quest
 	RUN=1 DEV=$(DEV) ./shot.sh

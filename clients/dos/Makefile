@@ -18,7 +18,12 @@ FNLIBA  := $(firstword $(wildcard $(FNLIB)/r2r/msdos/libfujinet.msdos.a $(FNLIB)
 FNINC   := $(firstword $(wildcard $(FNLIB)/include $(FNLIB)))
 export WATCOM
 export INCLUDE := $(WATCOM)/h
-export PATH := $(WATCOM)/binl64:$(WATCOM)/binl:$(PATH)
+# Open Watcom host tools: Linux binl64/binl, macOS armo64 (Apple Silicon) / bino64 (Intel)
+export PATH := $(WATCOM)/binl64:$(WATCOM)/binl:$(WATCOM)/armo64:$(WATCOM)/bino64:$(PATH)
+# the tools by full path: macOS's make 3.81 runs simple commands with the old PATH
+WBIN    := $(firstword $(wildcard $(WATCOM)/binl64 $(WATCOM)/armo64 $(WATCOM)/bino64 $(WATCOM)/binl))
+WCC     := $(WBIN)/wcc
+WLINK   := $(WBIN)/wlink
 
 SERVER  ?= 127.0.0.1
 PORT    ?= 6540
@@ -41,13 +46,13 @@ $(shell mkdir -p build && echo "$(SERVER_ID)" > build/server.txt && rm -f build/
 endif
 
 build/quest_core.obj: ../common/quest_core.c ../common/quest_platform.h platform.h build/server.txt
-	wcc $(CFLAGS) -fo=$@ $<
+	$(WCC) $(CFLAGS) -fo=$@ $<
 
 build/platform.obj: platform.c ../common/quest_platform.h platform.h
-	wcc $(CFLAGS) -fo=$@ $<
+	$(WCC) $(CFLAGS) -fo=$@ $<
 
 build/QUEST.EXE: build/quest_core.obj build/platform.obj $(FNLIBA)
-	wlink OPTION quiet SYSTEM dos NAME $@ FILE build/quest_core.obj,build/platform.obj \
+	$(WLINK) OPTION quiet SYSTEM dos NAME $@ FILE build/quest_core.obj,build/platform.obj \
 	      LIBRARY $(FNLIBA) OPTION map=build/quest.map
 
 # a 1.2 MB disk (the AT's 5.25" high density) with QUEST.EXE and AUTORUN.BAT (the kit's boot

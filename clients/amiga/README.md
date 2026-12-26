@@ -1,6 +1,6 @@
 # Quest of the Four - Commodore Amiga client
 
-C with vbcc, built with the Amiga kit ([development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet): vbcc + NDK 3.2, FS-UAE,
+C with GCC (amiga-gcc) or vbcc, built with the Amiga kit ([development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet): GCC or vbcc + NDK 3.2, FS-UAE,
 FujiNet on the serial port). The network goes through the kit's `lib/fujinet`: fujinet-lib's calls
 as FujiBus packets on the serial port to an RS232 FujiNet (FujiNet-PC in the emulator), so the shared
 [`../common/quest_core.c`](../common/quest_core.c) runs unchanged. [`platform.c`](platform.c) holds
