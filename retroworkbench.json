@@ -3,6 +3,7 @@
   "name": "Quest of the Four",
   "shot": { "ms": 12000, "keys": "" },
   "disk": true,
+  "server": { "name": "Quest server", "command": "python3 server/quest_server.py --no-view --hold 1", "port": 6540 },
   "machines": {
     "atari-xl":    { "dir": "clients/atari",   "build": "make", "program": "clients/atari/quest.xex" },
     "c64":         { "dir": "clients/c64",     "build": "make", "program": "clients/c64/quest.prg",

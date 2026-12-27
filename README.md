@@ -125,8 +125,10 @@ every client after each good build, with the kit's `make disk`: `quest.atr`, `qu
 the QL, ST and Amiga floppies in their `build/` folders (the Apple `.po`, the DOS `.img` and the ZX `.tap`
 are images already). The Atari ST, QL and Amiga clients use their own `make shot`
 (the serial bridge, the QL network driver, server and bots for the Amiga), the others the kit's. A test of all nine in one go:
-start a server with `--hold 1` (so a seat is free again as soon as one client's shot ends), then
-build and shoot every client one after another.
+**Verify all** in the workbench. It starts the server from `"server"` in this file when none runs, builds
+and shoots every client one after another, and stops the server again (workbench newer than 0.1.2; with
+an older one start the server yourself). The server runs with `--hold 1`, so a seat is free again
+as soon as one client's shot ends.
 
 ## Thank you
 
