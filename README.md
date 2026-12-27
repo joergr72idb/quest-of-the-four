@@ -94,7 +94,7 @@ On the CPC, the same network API as fujinet-lib comes from `lib/fujinet-network-
 
 ### The ZX Spectrum: FujiNet's calls on the Spectranet
 
-There is no FujiNet for the Spectrum, but there is the [Spectranet](https://github.com/spectrumero/spectranet): an Ethernet board with a W5100 chip and BSD-style sockets in its ROM. The ZX client uses it through **fujinet-network-zx-spectrum** (my layer, not public yet), a small layer that offers fujinet-lib's network calls on top of the Spectranet's sockets, the way fujinet-network-cpc does on the CPC's M4:
+There is no FujiNet for the Spectrum, but there is the [Spectranet](https://github.com/spectrumero/spectranet): an Ethernet board with a W5100 chip and BSD-style sockets in its ROM. The ZX client uses it through **[fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum)** (my layer), a small layer that offers fujinet-lib's network calls on top of the Spectranet's sockets, the way fujinet-network-cpc does on the CPC's M4:
 
 | fujinet-lib call | on the Spectranet |
 |---|---|
@@ -116,7 +116,7 @@ git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git
 git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb/fujinet-network-cpc.git main --squash
 ```
 
-The DOS, QL and ZX clients use the kits [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) and [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) (public), but the QL client also needs a network driver and the Spectrum client fujinet-network-zx-spectrum, which are private for now, so those two cannot be built by others yet; their READMEs list what else is still missing. The Amiga client is built with the public Amiga kit [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) (vbcc, FS-UAE, FujiNet on the serial port). They are guests in the server: a PC, QL, Spectrum or Amiga takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
+The DOS, QL and ZX clients use the kits [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) and [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) (public). The QL client also needs the network driver from [fujinet-ql](https://github.com/joergr72idb/fujinet-ql), the Spectrum client [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum): both public since 2026-12-27, my own experiments and not official FujiNet projects, tested in emulators only. Clone them next to this repository; the clients' READMEs list what is still missing. The Amiga client is built with the public Amiga kit [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) (vbcc, FS-UAE, FujiNet on the serial port). They are guests in the server: a PC, QL, Spectrum or Amiga takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
 
 `retroworkbench.json` lists the nine clients for tools that build and test several machines at
 once (the Retro Workbench format 0.1): per machine the client folder, `make`, the program file the
@@ -186,7 +186,8 @@ you to all of you!
 - [retro-game-battle](https://github.com/joergr72idb/retro-game-battle) and
   [retro-tron-battle](https://github.com/joergr72idb/retro-tron-battle): where the protocol ideas come from
 - [fujinet-network-cpc](https://github.com/joergr72idb/fujinet-network-cpc): fujinet-lib's calls on the CPC + M4
-- fujinet-network-zx-spectrum (not public yet): fujinet-lib's calls on the ZX Spectrum + Spectranet
+- [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum): fujinet-lib's calls on the ZX Spectrum + Spectranet
+- [fujinet-ql](https://github.com/joergr72idb/fujinet-ql): a network driver for the Sinclair QL (emulator only)
 - the four development kits: [Atari XL](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet),
   [C64](https://github.com/joergr72idb/development-kit-c64-and-fujinet),
   [Apple II](https://github.com/joergr72idb/development-kit-apple2-and-fujinet) and

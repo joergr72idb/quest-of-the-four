@@ -2,7 +2,7 @@
 
 C client for the ZX Spectrum 48K and later models, on the shared core `../common/quest_core.c`.
 Built with the Spectrum kit (`development-kit-zx-spectrum-and-spectranet`: z88dk, Fuse with the
-Spectranet emulated) and the network layer `fujinet-network-zx-spectrum` next to this repository. The
+Spectranet emulated) and the network layer [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum) next to this repository. The
 program is about 24 KB and loads from tape (`quest.tap`) to $8000.
 
 **Network:** a Spectranet board (W5100 Ethernet). There is no FujiNet for the Spectrum, so
@@ -42,7 +42,6 @@ Spectranet can also load from a TNFS server; that path is not tried yet.
 - **Tested in the emulator only** (Fuse 1.6.0 with the kit's patch, 48K + Spectranet, 2026-12-08):
   connect, map, walking, status, messages, against the server with three bots. Not yet on a real
   Spectrum with a real Spectranet.
-- **The kit and fujinet-network-zx-spectrum are private for now**: others cannot build the client yet.
 - **16 of 20 viewport columns**: two columns on each side of the server's view are not shown.
 - **Two colours per 8x8 cell** (the Spectrum's attributes): every map cell is one glyph with one
   ink and one paper colour, so a hero standing on a tile hides the tile's colour.

@@ -1,8 +1,8 @@
 # Sinclair QL client
 
-C with C68, built with the QL kit ([development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet): xtc68 + C68, sQLux). The network goes through a QDOS network device driver (`n1_`–`n8_`, not public yet): [`fujinet-network.h`](fujinet-network.h) and [`network.c`](network.c) offer fujinet-lib's calls on top of it, so the shared [`../common/quest_core.c`](../common/quest_core.c) runs unchanged. [`platform.c`](platform.c) holds what is QL-specific.
+C with C68, built with the QL kit ([development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet): xtc68 + C68, sQLux). The network goes through a QDOS network device driver (`n1_`–`n8_`, from [fujinet-ql](https://github.com/joergr72idb/fujinet-ql), an unofficial experiment): [`fujinet-network.h`](fujinet-network.h) and [`network.c`](network.c) offer fujinet-lib's calls on top of it, so the shared [`../common/quest_core.c`](../common/quest_core.c) runs unchanged. [`platform.c`](platform.c) holds what is QL-specific.
 
-See [Limitations](#limitations): the network driver and the QL kit are not public yet.
+Clone the QL kit and fujinet-ql next to this repository. What does not work yet: [Limitations](#limitations).
 
 ## What you see
 
@@ -45,9 +45,6 @@ Tested in the emulator only (2026-12-05): connect, map download, status, message
 
 ## Limitations
 
-- **Others cannot build it yet**: it needs the network driver (the QDOS driver `fndrv` and the
-  helper job `fnsrv`) and the QL kit, and both are private for now. The kit link above only works
-  for people with access.
 - **Emulator only** (sQLux, 2026-12-05): the driver talks to FujiNet-PC over the QL's ser2.
 - **Slow network**: ser2 at 9600 baud. The map (4 KB) takes about 7 s, and busy moments in the game
   (many figures moving) arrive later than on the other clients.
