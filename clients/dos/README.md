@@ -1,7 +1,7 @@
 # Quest of the Four - DOS client (IBM PC/AT, CGA, FujiNet on the serial port)
 
 C client for DOS PCs, on the shared core `../common/quest_core.c`. Built with the PC kit
-(`development-kit-pc-and-fujinet`: Open Watcom v2, fujinet-lib for MS-DOS, 86Box as an IBM AT
+([development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet): Open Watcom v2, fujinet-lib for MS-DOS, 86Box as an IBM AT
 with FujiNet-PC) next to this repository. The code is 8086 code in the small model (12 KB), so it
 runs on any PC from the 8088 up.
 
@@ -37,7 +37,6 @@ make shot KEYS='step 40000'         # without a window: last screen -> build/sho
 
 ## Limitations
 
-- **The PC kit is private for now**: others cannot build the client yet.
 - **Tested in the emulator only** (86Box, IBM AT 5170, 286 at 8 MHz, CGA, FreeDOS 1.4,
   2026-12-08): connect, map, walking, status, messages. Not yet on a real PC with a real FujiNet.
 - **The joystick is untested**: 86Box had none configured. The reading (port 201h, centre
