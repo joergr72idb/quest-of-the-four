@@ -7,13 +7,22 @@
 
 A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL, ZX Spectrum, Commodore Amiga; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
-Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06, the C64 client on 2026-12-14) the Atari ST (2026-12-07, Hatari, over a serial bridge, and since 2026-12-14 also over STinG, the TCP/IP stack for TOS: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1: [`clients/dos`](clients/dos/README.md)) the Sinclair QL (2026-12-05, sQLux, through a network driver that is not public yet: [`clients/ql`](clients/ql/README.md)) the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)) and the Commodore Amiga (2026-12-19, FS-UAE, FujiNet on the serial port, with the Amiga kit: [`clients/amiga`](clients/amiga/README.md)), Python bots, two browser screens.
+Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06, the C64 client on 2026-12-14) the Atari ST (2026-12-07, Hatari, over a serial bridge, and since 2026-12-14 also over STinG, the TCP/IP stack for TOS: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1, and since 2026-12-30 on a real ThinkPad: [`clients/dos`](clients/dos/README.md)), the Sinclair QL (2026-12-05, sQLux, through a network driver that is not public yet: [`clients/ql`](clients/ql/README.md)) the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)) and the Commodore Amiga (2026-12-19, FS-UAE, FujiNet on the serial port, with the Amiga kit: [`clients/amiga`](clients/amiga/README.md)), Python bots, two browser screens.
 
 **On real hardware:** an Atari 800XL with FujiNet, the client loaded from a TNFS server in the LAN, a Schneider CPC 6128 with an M4 board (the client uploaded through the M4's web interface), and a C64C with a self-built FujiNet IEC board (a LOLIN D32 Pro flashed with the image from the [C64 kit](https://github.com/joergr72idb/development-kit-c64-and-fujinet/blob/main/docs/hardware.md), `quest.d64` from the TNFS server), all playing against the server on another computer:
 
 <img src="docs/screenshots/atari-800xl-real.jpg" width="32%" alt="Quest of the Four on a real Atari 800XL">
 <img src="docs/screenshots/cpc6128-m4-real.jpg" width="32%" alt="Quest of the Four on a real Schneider CPC 6128 with an M4 board">
 <img src="docs/screenshots/c64-real.jpg" width="32%" alt="Quest of the Four on a real C64C with a FujiNet IEC board">
+
+**The first match with four real machines at once** (2026-12-30): an Atari 130XE (a SECAM model, so its colours are not the usual ones) and a C64, both with FujiNet, a CPC 6128 with an M4 board and an IBM ThinkPad 390E with FreeDOS and a self-built serial FujiNet (an ESP32-S3 board and a MAX3232 module on COM1). All four seats taken, more than 40 minutes in the same Aetheria:
+
+<img src="docs/screenshots/four-atari.jpg" width="49%" alt="The Atari 130XE in the match of the four"> <img src="docs/screenshots/four-c64.jpg" width="49%" alt="The C64 in the match of the four">
+<img src="docs/screenshots/four-cpc.jpg" width="49%" alt="The CPC 6128 in the match of the four"> <img src="docs/screenshots/four-thinkpad.jpg" width="49%" alt="The IBM ThinkPad 390E in the match of the four">
+
+The cloth map and the chronicle during the match (photo of the server's screen): the dragon fell to the Atari, an orc to the PC, a skeleton to the CPC.
+
+![Map and chronicle during the match](docs/screenshots/four-map.jpg)
 
 | Atari XL/XE + FujiNet | C64 + FujiNet |
 |---|---|

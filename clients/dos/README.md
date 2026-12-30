@@ -37,8 +37,12 @@ make shot KEYS='step 40000'         # without a window: last screen -> build/sho
 
 ## Limitations
 
-- **Tested in the emulator only** (86Box, IBM AT 5170, 286 at 8 MHz, CGA, FreeDOS 1.4,
-  2026-12-08): connect, map, walking, status, messages. Not yet on a real PC with a real FujiNet.
+- **One real PC so far**: an IBM ThinkPad 390E (Pentium II, FreeDOS, 2026-12-30) with a self-built serial FujiNet at
+  115200 baud, a full match against three other real machines. Before that in 86Box (IBM AT 5170, 286 at 8 MHz, CGA,
+  FreeDOS 1.4). No real 8088, 286 or CGA card yet.
+- **FUJINET.SYS needed a fix on that ThinkPad**: its serial port receives a garbled echo of the PC's own command in
+  front of FujiNet's answer, and the driver (fujinet-rs232, revision 590bdb9) stumbles over it. The fix is not published yet.
+  Other PCs may not have this.
 - **The joystick is untested**: 86Box had none configured. The reading (port 201h, centre
   measured at the start) is simple and may need tuning on a real game port.
 - **CGA text mode only**: no MDA/Hercules (monochrome), no EGA/VGA modes. EGA and VGA cards show
