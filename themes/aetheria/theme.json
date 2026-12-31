@@ -13,7 +13,8 @@
     "ZX": "SINCLAIR",
     "ATARIST": "ATARI ST",
     "PC": "IBM PC",
-    "AMIGA": "AMIGA"
+    "AMIGA": "AMIGA",
+    "TI99": "TEXAS"
   },
   "house_colours": [
     "#e63c3c",
