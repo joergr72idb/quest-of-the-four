@@ -13,8 +13,9 @@ NMI menu; the kit does this for the emulator.
 
 **Screen:** the bitmap. Text uses a 6-pixel font made at start from the ROM font, so 40 columns
 fit as on the other clients. A map cell is 8x8 pixels with its own attribute colours, so the
-Spectrum shows **16 of the 20 viewport columns** (x 2-17): 32 character columns are not enough
-for 20 cells of two characters. Your own hero and your home floor are drawn inverse.
+Spectrum shows **16 of the 20 viewport columns**: 32 character columns are not enough
+for 20 cells of two characters. The 16 columns follow your hero, so it stays in the picture at the
+left and right edge of the map too. Your own hero and your home floor are drawn inverse.
 
 **Input:** cursor keys 5-8 (with or without CAPS SHIFT) walk one step; Q quits; P/Y/N/X and
 1-4 as on the other clients. A Kempston joystick is used if one answers (fire = its button).
@@ -42,7 +43,8 @@ Spectranet can also load from a TNFS server; that path is not tried yet.
 - **Tested in the emulator only** (Fuse 1.6.0 with the kit's patch, 48K + Spectranet, 2026-12-08):
   connect, map, walking, status, messages, against the server with three bots. Not yet on a real
   Spectrum with a real Spectranet.
-- **16 of 20 viewport columns**: two columns on each side of the server's view are not shown.
+- **16 of 20 viewport columns**: four columns of the server's view are not shown, normally two on
+  each side.
 - **Two colours per 8x8 cell** (the Spectrum's attributes): every map cell is one glyph with one
   ink and one paper colour, so a hero standing on a tile hides the tile's colour.
 - **No house of its own**: the Spectrum is a guest like the QL (`"ZX": "SINCLAIR"` in the theme)

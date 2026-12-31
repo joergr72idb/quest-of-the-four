@@ -4,8 +4,9 @@
  * cells are the theme's 16x8 tiles (tools/tiles2atari.py -> build/tiles.h, the Atari's 8x8
  * halves), so each tile half sits in one colour cell and has its own ink colour, as on the C64;
  * "inverse" (our own hero, our home floor) swaps ink and paper in the attribute. 256 pixels hold
- * 16 map cells: of the 20 viewport cells the core sends, cells 2-17 are shown (the hero, cell 10,
- * in the middle), 7-8 cells to each side instead of 9-10.
+ * 16 map cells of the 20 viewport cells the core sends: a window, normally cells 2-17 with the
+ * hero (cell 10) in the middle. At the left and right edge of the map the viewport stands still
+ * and the hero walks away from the middle: the window follows. For that all 20 cells are kept.
  *
  * Text (connect screen, status, messages) is 40 columns in a 6-pixel font: the ROM's font
  * (at $3D00) with its 6 used columns squeezed to 5 and one blank column, made in plat_init().
@@ -45,6 +46,9 @@ static const unsigned char house_colour[5] = {
 };
 
 static unsigned char font6[96][8];      /* the text font: 5 pixels + a blank column, left aligned */
+static unsigned char cell_t[VIEW_H * VIEW_W], cell_f[VIEW_H * VIEW_W];
+                                        /* all 20 viewport cells: the tile; kind << 4 | id << 2 | flags */
+static unsigned char window;            /* the first viewport cell shown, 0-4 */
 static unsigned char crow, ccol;        /* the cursor of the connect screen */
 
 /* the screen address of character row r (0-23), pixel line l (0-7), byte column b (0-31).
@@ -172,6 +176,9 @@ void plat_wait_key(void)
 void plat_game_screen(void)
 {
     plat_clear();
+    memset(cell_t, 0xFF, sizeof cell_t);    /* outside the map: blank */
+    memset(cell_f, 0, sizeof cell_f);
+    window = 2;
 }
 
 void plat_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
@@ -201,16 +208,16 @@ static void put8(unsigned char r, unsigned char c, const unsigned char *g, unsig
 #define GLYPH(code) glyphs[(code) - GLYPH_FIRST]
 #define ROMCHAR(c)  (ROMFONT + ((c) - 32) * 8)
 
-void plat_cell(unsigned char row, unsigned char x, unsigned char tile,
-               unsigned char kind, unsigned char id, unsigned char flags)
+static void show_cell(unsigned char row, unsigned char x, unsigned char tile,
+                      unsigned char kind, unsigned char id, unsigned char flags)
 {
     static const unsigned char blank[8];
     const unsigned char *l, *r;
     unsigned char col, c, own = flags & CELL_OWN;
 
-    if (x < 2 || x > 17)                /* outside the 16 shown cells */
+    if (x < window || x > window + 15)  /* outside the 16 shown cells */
         return;
-    col = (x - 2) * 2;
+    col = (x - window) * 2;
     switch (kind) {
     case K_PLAYER:                      /* hero + number in the house colour, our own inverse */
     case K_BOUNTY:                      /* with a bounty on their head: hero + '!' */
@@ -263,6 +270,53 @@ void plat_cell(unsigned char row, unsigned char x, unsigned char tile,
     }
     put8(row, col, l, c);
     put8(row, col + 1, r, c);
+}
+
+/* moves one line of 32 bytes n bytes to the left (left = 1) or to the right */
+static void shift_line(unsigned char *p, unsigned char n, unsigned char left)
+{
+    if (left)
+        memmove(p, p + n, 32 - n);
+    else
+        memmove(p + n, p, 32 - n);
+}
+
+/* our hero stands in viewport cell x: show the 16 cells around it. The picture is shifted, only
+   the columns that come into view are drawn. Rows below the hero may still hold the cells of the
+   last tick: the core sends their changes after this. */
+static void follow(unsigned char x)
+{
+    unsigned char w = x < 8 ? 0 : x > 12 ? 4 : x - 8;
+    unsigned char left = w > window, n = left ? w - window : window - w, r, l, i, f, id;
+    unsigned int c;
+
+    if (!n)
+        return;
+    window = w;
+    for (r = 0; r < VIEW_H; ++r) {
+        for (l = 0; l < 8; ++l)
+            shift_line(line_at(r, l, 0), n * 2, left);
+        shift_line(ATTRS + r * 32, n * 2, left);
+        x = left ? w + 16 - n : w;      /* the first new column */
+        c = r * VIEW_W + x;
+        for (i = 0; i < n; ++i, ++x, ++c) {
+            f = cell_f[c];
+            id = f >> 2 & 3;
+            show_cell(r, x, cell_t[c], f >> 4, id ? id : 4, f & 3);
+        }
+    }
+}
+
+void plat_cell(unsigned char row, unsigned char x, unsigned char tile,
+               unsigned char kind, unsigned char id, unsigned char flags)
+{
+    unsigned int c = row * VIEW_W + x;
+
+    cell_t[c] = tile;
+    cell_f[c] = kind << 4 | (id & 3) << 2 | flags;
+    if (kind != K_NONE && (flags & CELL_OWN))
+        follow(x);
+    show_cell(row, x, tile, kind, id, flags);
 }
 
 /* ---- input ---- */
