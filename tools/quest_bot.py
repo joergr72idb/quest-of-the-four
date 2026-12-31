@@ -232,7 +232,9 @@ async def bot(host, port, name, ticks, seed, flaky=0):
                     send("KEY Y" if rng.random() < 0.5 else "KEY N")
                 v = matches(m, "pact_made")
                 if v and HOUSES[me - 1] in (v["a"], v["b"]):
-                    ally = HOUSES.index(v["b"] if v["a"] == HOUSES[me - 1] else v["a"]) + 1
+                    other = v["b"] if v["a"] == HOUSES[me - 1] else v["a"]
+                    if other in HOUSES:                 # a guest's house (TEXAS, SINCLAIR ...) has no fixed seat
+                        ally = HOUSES.index(other) + 1
                 v = matches(m, "betrayal") or matches(m, "pact_ended")
                 if v and ally and v["house"] in (HOUSES[me - 1], HOUSES[ally - 1]):
                     ally = None
