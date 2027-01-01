@@ -5,9 +5,9 @@
 > what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
 > fine - thanks for stopping by!
 
-A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL, ZX Spectrum, Commodore Amiga; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
+A 4-player network game for retro computers (Atari XL/XE, C64, CPC, Apple IIe, Atari ST, IBM PC/AT, Sinclair QL, ZX Spectrum, Commodore Amiga, TI-99/4A; PDP-11 and CP/M planned), built on `retro-game-battle` and the FujiNet/M4 devkits.
 
-Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06, the C64 client on 2026-12-14) the Atari ST (2026-12-07, Hatari, over a serial bridge, and since 2026-12-14 also over STinG, the TCP/IP stack for TOS: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1, and since 2026-12-30 on a real ThinkPad: [`clients/dos`](clients/dos/README.md)), the Sinclair QL (2026-12-05, sQLux, through a network driver that is not public yet: [`clients/ql`](clients/ql/README.md)) the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)) and the Commodore Amiga (2026-12-19, FS-UAE, FujiNet on the serial port, with the Amiga kit: [`clients/amiga`](clients/amiga/README.md)), Python bots, two browser screens.
+Status: playable prototype (2026-11-28). Server with rules v2 (everything from the concept paper's section 3: pacts, betrayal, bounty, radio messages, phantoms; plus the sealed core and the siege), clients for the Atari XL/XE, C64, Apple IIe and CPC (one shared C core, tested in the emulators; the Atari and CPC clients also on real hardware, 2026-12-06, the C64 client on 2026-12-14) the Atari ST (2026-12-07, Hatari, over a serial bridge, and since 2026-12-14 also over STinG, the TCP/IP stack for TOS: [`clients/atarist`](clients/atarist/README.md)), the IBM PC/AT with CGA (2026-12-08, 86Box, FujiNet on COM1, and since 2026-12-30 on a real ThinkPad: [`clients/dos`](clients/dos/README.md)), the Sinclair QL (2026-12-05, sQLux, through a network driver that is not public yet: [`clients/ql`](clients/ql/README.md)) the ZX Spectrum 48K with a Spectranet (2026-12-08, Fuse: [`clients/zx`](clients/zx/README.md)), the Commodore Amiga (2026-12-19, FS-UAE, FujiNet on the serial port, with the Amiga kit: [`clients/amiga`](clients/amiga/README.md)) and the TI-99/4A with 32K and a TIPI (2026-12-31, MAME: [`clients/ti99`](clients/ti99/README.md)), Python bots, two browser screens.
 
 **On real hardware:** an Atari 800XL with FujiNet, the client loaded from a TNFS server in the LAN, a Schneider CPC 6128 with an M4 board (the client uploaded through the M4's web interface), and a C64C with a self-built FujiNet IEC board (a LOLIN D32 Pro flashed with the image from the [C64 kit](https://github.com/joergr72idb/development-kit-c64-and-fujinet/blob/main/docs/hardware.md), `quest.d64` from the TNFS server), all playing against the server on another computer:
 
@@ -35,8 +35,10 @@ The cloth map and the chronicle during the match (photo of the server's screen):
 | ![Sinclair QL](docs/screenshots/ql.png) | ![ZX Spectrum](docs/screenshots/zx.png) |
 | **Atari ST + STinG (TCP/IP for TOS)** | **Commodore Amiga + FujiNet (serial)** |
 | ![Atari ST over STinG](docs/screenshots/atarist-sting.png) | ![Commodore Amiga](docs/screenshots/amiga.png) |
+| **TI-99/4A + TIPI** | |
+| ![TI-99/4A](docs/screenshots/ti99.png) | |
 
-All nine in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari, 86Box, sQLux, Fuse, FS-UAE) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
+All ten in their emulators (atari800, VICE, FujiNet Go, CPCSyntaxError, Hatari, 86Box, sQLux, Fuse, FS-UAE, MAME) against the same server. And the two browser screens: the cloth map `/map` and the chronicle `/chronicle`, which plays every event as a pixel scene with sound:
 
 ![Cloth map](docs/screenshots/map-cloth.png)
 
@@ -115,7 +117,11 @@ There is no FujiNet for the Spectrum, but there is the [Spectranet](https://gith
 
 So `common/quest_core.c` is the same code on the Spectrum as on the FujiNet machines; only `clients/zx/platform.c` (screen, keys, clock) is the Spectrum's own. HTTP and JSON are not in the layer (Quest does not need them). The layer passes the same TCP tests as fujinet-network-cpc in Fuse. Finding why it did not at first turned up two bugs in Fuse's Spectranet emulation, which the ZX kit patches.
 
-How to set up a kit is in its README. All kits run on Linux and macOS, and `make shot` works headless.
+### The TI-99/4A: FujiNet's calls on the TIPI
+
+There is no FujiNet for the TI either, but there is the [TIPI](https://github.com/jedimatt42/tipi): a Raspberry Pi as the TI's disk and network. **[fujinet-network-ti99-4a](https://github.com/joergr72idb/fujinet-network-ti99-4a)** (my layer) offers fujinet-lib's network calls on top of its TCP messages. The client is built with the [TI kit](https://github.com/joergr72idb/development-kit-ti99-4a-and-tipi); clone both next to this repository. Tested in MAME only so far, not on a real TI.
+
+How to set up a kit is in its README. All kits run on Linux and macOS (the TI kit on Linux only so far), and `make shot` works headless.
 
 When a kit changes, it is maintained in its own repo and pulled in here - at a tag, a tested set of
 the kit (the Atari XL kit is at `v1.3`, the other three at `v1.1`; the tag's message lists the tool versions):
@@ -125,9 +131,9 @@ git subtree pull --prefix=devkits/<kit> https://github.com/joergr72idb/<kit>.git
 git subtree pull --prefix=lib/fujinet-network-cpc https://github.com/joergr72idb/fujinet-network-cpc.git main --squash
 ```
 
-The DOS, QL and ZX clients use the kits [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) and [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) (public). The QL client also needs the network driver from [fujinet-ql](https://github.com/joergr72idb/fujinet-ql), the Spectrum client [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum): both public since 2026-12-27, my own experiments and not official FujiNet projects, tested in emulators only. Clone them next to this repository; the clients' READMEs list what is still missing. The Amiga client is built with the public Amiga kit [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) (vbcc, FS-UAE, FujiNet on the serial port). They are guests in the server: a PC, QL, Spectrum or Amiga takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
+The DOS, QL and ZX clients use the kits [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet), [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) and [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) (public). The QL client also needs the network driver from [fujinet-ql](https://github.com/joergr72idb/fujinet-ql), the Spectrum client [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum): both public since 2026-12-27, my own experiments and not official FujiNet projects, tested in emulators only. Clone them next to this repository; the clients' READMEs list what is still missing. The Amiga client is built with the public Amiga kit [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) (vbcc, FS-UAE, FujiNet on the serial port). They are guests in the server: a PC, QL, Spectrum, Amiga or TI takes a free seat and plays under its own name (`guests` in the theme). There are no kits yet for the PDP-11 and CP/M.
 
-`retroworkbench.json` lists the nine clients for tools that build and test several machines at
+`retroworkbench.json` lists nine of the ten clients (the TI is not in it yet) for tools that build and test several machines at
 once (the Retro Workbench format 0.1): per machine the client folder, `make`, the program file the
 kit gets as `PROGRAM=`, and the shot length. `"disk": true` makes the workbench write a disk image of
 every client after each good build, with the kit's `make disk`: `quest.atr`, `quest.d64`, `quest.dsk` and
@@ -142,7 +148,7 @@ as soon as one client's shot ends.
 ## Thank you
 
 A personal note: Quest of the Four stands on the shoulders of many people who share their work
-for free. Without them none of the nine machines would say a word on the network. A big thank
+for free. Without them none of the ten machines would say a word on the network. A big thank
 you to all of you!
 
 **The network**
@@ -159,6 +165,7 @@ you to all of you!
 - [M4 board](https://github.com/M4Duke/M4examples) by Duke: the CPC's network card
 - [Spectranet](https://github.com/spectrumero/spectranet) by Dylan Smith: the Spectrum's network
   card, its ROM and its socket library
+- [TIPI](https://github.com/jedimatt42/tipi) by Matthew Splett (jedimatt42) and others: the TI-99/4A's network and disk
 
 **Compilers and tools**
 - [cc65](https://github.com/cc65/cc65): the C compiler for the Atari, C64 and Apple II clients
@@ -177,6 +184,8 @@ you to all of you!
 - [qltools](https://github.com/NormanDunbar/qltools) by Giuseppe Zanetti, Richard Zidlicky, Jonathan Hudson,
   Norman Dunbar and others: the QL floppy
 - [Open Watcom v2](https://github.com/open-watcom/open-watcom-v2) (the Open Watcom contributors): the DOS client's compiler
+- [tms9900-gcc](https://github.com/mburkley/tms9900-gcc) by Mark Burkley, insomnia and others: GCC for the TI-99/4A client
+- [libti99ALL](https://github.com/tursilion/libTi99All) by Tursi (Mike Brent): the TI client's C library
 
 **Emulators**
 - [atari800](https://github.com/atari800/atari800), with [AltirraOS](https://www.virtualdub.org/altirra.html) by Avery Lee as its free OS ROM: the Atari XL/XE
@@ -192,12 +201,14 @@ you to all of you!
   with the [Minerva](https://github.com/SinclairQL/sQLux/tree/master/roms) ROM by Laurence Reeves (released by TF Services)
   and Tony Tebby's Toolkit II: the Sinclair QL
 - [FS-UAE](https://fs-uae.net/) (with the WinUAE/UAE core) and [AROS](https://aros.sourceforge.io/)'s free Kickstart replacement: the Amiga
+- [MAME](https://www.mamedev.org/): the TI-99/4A with the TIPI
 
 **My own groundwork**
 - [retro-game-battle](https://github.com/joergr72idb/retro-game-battle) and
   [retro-tron-battle](https://github.com/joergr72idb/retro-tron-battle): where the protocol ideas come from
 - [fujinet-network-cpc](https://github.com/joergr72idb/fujinet-network-cpc): fujinet-lib's calls on the CPC + M4
 - [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum): fujinet-lib's calls on the ZX Spectrum + Spectranet
+- [fujinet-network-ti99-4a](https://github.com/joergr72idb/fujinet-network-ti99-4a): fujinet-lib's calls on the TI-99/4A + TIPI
 - [fujinet-ql](https://github.com/joergr72idb/fujinet-ql): a network driver for the Sinclair QL (emulator only)
 - the four development kits: [Atari XL](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet),
   [C64](https://github.com/joergr72idb/development-kit-c64-and-fujinet),
